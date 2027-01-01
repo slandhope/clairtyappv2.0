@@ -30,6 +30,7 @@ import {
 } from '../constants/fasting'
 import { useTheme } from '../hooks/useTheme'
 import { recommendFastPlan, setCoachIntent } from '../utils/fastingCoach'
+import { ensureTodayWeightPlan, loadWeightGoal } from '../utils/weightGoal'
 
 function Stepper({ label, value, onChange, min, max }) {
   return (
@@ -65,6 +66,7 @@ export default function FastingScreen({ fasting, data }) {
   const [showHours, setShowHours] = useState(false)
   const [showEnd, setShowEnd] = useState(false)
   const [pendingHours, setPendingHours] = useState(null)
+  const [weightPlan, setWeightPlan] = useState(null)
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000)
@@ -75,7 +77,11 @@ export default function FastingScreen({ fasting, data }) {
     useCallback(() => {
       if (Number.isFinite(fasting.plannedStartHour)) setPlanHour(fasting.plannedStartHour)
       if (Number.isFinite(fasting.plannedStartMinute)) setPlanMinute(fasting.plannedStartMinute)
-    }, [fasting.plannedStartHour, fasting.plannedStartMinute])
+      ;(async () => {
+        const stored = await loadWeightGoal()
+        if (stored) setWeightPlan(await ensureTodayWeightPlan({ data, fasting, tryApi: false }))
+      })()
+    }, [fasting.plannedStartHour, fasting.plannedStartMinute, data, fasting])
   )
 
   const active = fasting.active
@@ -158,6 +164,21 @@ export default function FastingScreen({ fasting, data }) {
               </TouchableOpacity>
             </GlassCard>
           )}
+
+          {weightPlan?.goal ? (
+            <GlassCard>
+              <Text style={styles.cardTitle}>Today’s weight-goal fast</Text>
+              <Text style={styles.body}>
+                {active
+                  ? `This fast is part of today’s plan for ${weightPlan.goal.label}.`
+                  : `Coach set a ${weightPlan.fastHours}h window for ${weightPlan.goal.label}. You can still customize the length.`}
+              </Text>
+              {(weightPlan.todayActions || []).slice(0, 4).map((line) => (
+                <Text key={line} style={styles.muted}>• {line}</Text>
+              ))}
+              <Text style={[styles.muted, { marginTop: 8 }]}>{weightPlan.paceNote}</Text>
+            </GlassCard>
+          ) : null}
 
           <GlassCard>
             <Text style={styles.cardTitle}>{active ? 'Coach during this fast' : 'Ask Coach for a plan'}</Text>

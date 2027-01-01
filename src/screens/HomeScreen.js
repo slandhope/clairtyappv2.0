@@ -16,6 +16,7 @@ import { useFitnessData } from '../hooks/useFitnessData'
 import { useTheme } from '../hooks/useTheme'
 import { apiCall } from '../utils/api'
 import { HABIT_DISCLAIMER, ensureTodayHabitPlan } from '../utils/dailyHabits'
+import { ensureTodayWeightPlan, loadWeightGoal } from '../utils/weightGoal'
 
 const { width } = Dimensions.get('window')
 const RAILWAY_URL = 'https://clarity-app-production-e136.up.railway.app'
@@ -140,6 +141,7 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
   const [playingAudio, setPlayingAudio] = useState(null)
   const [playingVideo, setPlayingVideo] = useState(null)
   const [dailyPlan, setDailyPlan] = useState(null)
+  const [weightPlan, setWeightPlan] = useState(null)
   const [freezes, setFreezes] = useState(0)
 
   const planHabits = dailyPlan?.habits || []
@@ -159,6 +161,8 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
     try {
       const plan = await ensureTodayHabitPlan({ data, tryApi: false })
       setDailyPlan(plan)
+      const storedWeight = await loadWeightGoal()
+      if (storedWeight) setWeightPlan(await ensureTodayWeightPlan({ data, tryApi: false }))
     } catch (e) {
       console.log('load habits error:', e.message)
     }
@@ -350,6 +354,16 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
               </View>
             </View>
           </GlassCard>
+
+          {weightPlan?.goal ? (
+            <GlassCard>
+              <Text style={styles.cardTitle}>TODAY’S PLAN · {weightPlan.goal.label.toUpperCase()}</Text>
+              {(weightPlan.todayActions || []).map((line) => (
+                <Text key={line} style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13, lineHeight: 20, marginTop: 6 }}>• {line}</Text>
+              ))}
+              <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 11, lineHeight: 16, marginTop: 8 }}>{weightPlan.paceNote}</Text>
+            </GlassCard>
+          ) : null}
 
           <GlassCard>
             <View style={styles.cardHeader}>

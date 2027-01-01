@@ -34,6 +34,14 @@ import {
   loadFocusGoal,
   summarizePlan,
 } from '../utils/dailyHabits'
+import {
+  WEIGHT_DISCLAIMER,
+  applyWeightGoal,
+  ensureTodayWeightPlan,
+  isWeightGoalRequest,
+  loadWeightGoal,
+  summarizeWeightPlan,
+} from '../utils/weightGoal'
 
 
 const QUICK_PROMPTS = [
@@ -106,6 +114,7 @@ export default function CoachScreen({ data, fasting }) {
   const [focusGoal, setFocusGoal] = useState(null)
   const [habitPlan, setHabitPlan] = useState(null)
   const [settingFocus, setSettingFocus] = useState(false)
+  const [weightPlan, setWeightPlan] = useState(null)
   const scrollRef = useRef(null)
   const localPlan = useMemo(() => recommendFastPlan({ fasting, data }), [fasting, data])
   const fastingRef = useRef(fasting)
@@ -248,14 +257,19 @@ YOUR ROLE:
 3. Proactively notice patterns
 4. Be science-grounded, never preachy, max 150 words unless generating goals
 5. Fasting guidance is general wellness information, never medical advice. Default fast recommendations stay between 12 and 18 hours unless the user explicitly chooses longer.
-6. Today's Home habits should follow the user's stated focus plus recent habit history. Habit advice is general wellness information, never medical advice.`
+6. Today's Home habits should follow the user's stated focus plus recent habit history. Habit advice is general wellness information, never medical advice.
+7. If the user wants to lose weight, set daily water, movement, food, and sleep habits plus a 12-18h fast unless they customize. Do not promise a timeline as medical fact.`
   }
 
   const refreshHabitPlan = useCallback(async () => {
     const goal = await loadFocusGoal()
     setFocusGoal(goal)
     setHabitPlan(await ensureTodayHabitPlan({ data, focus: goal, tryApi: false }))
-  }, [data])
+    const storedWeight = await loadWeightGoal()
+    if (storedWeight || goal?.id === 'weight') {
+      setWeightPlan(await ensureTodayWeightPlan({ data, fasting, tryApi: false }))
+    }
+  }, [data, fasting])
 
   useFocusEffect(
     useCallback(() => {
@@ -289,6 +303,25 @@ YOUR ROLE:
     setMessages(newMessages)
     setLoading(true)
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100)
+
+    if (isWeightGoalRequest(msg)) {
+      setSettingFocus(true)
+      try {
+        const plan = await applyWeightGoal(msg, { data, fasting, tryApi: true })
+        setWeightPlan(plan)
+        setFocusGoal(plan?.habitPlan?.focus || { id: 'weight', label: plan?.goal?.label })
+        setHabitPlan(plan?.habitPlan || null)
+        setMessages((prev) => [...prev, { role: 'assistant', content: summarizeWeightPlan(plan) }])
+      } catch (e) {
+        const plan = await applyWeightGoal(msg, { data, fasting, tryApi: false })
+        setWeightPlan(plan)
+        setHabitPlan(plan?.habitPlan || null)
+        setMessages((prev) => [...prev, { role: 'assistant', content: summarizeWeightPlan(plan) }])
+      }
+      setSettingFocus(false)
+      setLoading(false)
+      return
+    }
 
     if (isFocusRequest(msg)) {
       await setTodayFocus(msg)
@@ -358,7 +391,7 @@ YOUR ROLE:
 
   const prompts = active
     ? [`What should I do in hour ${live.hourNow}?`, 'I feel hungry — what should I do?', 'I want to drink more water today']
-    : ['I want to drink more water today', 'Help me sleep better tonight', 'Help me plan today’s fast', ...QUICK_PROMPTS.slice(0, 1)]
+    : ['I want to lose 10 kg', 'I want to drink more water today', 'Help me sleep better tonight', 'Help me plan today’s fast']
 
   const customizeLengths = (showLonger || fasting?.showLonger)
     ? STANDARD_LENGTHS.concat(LONGER_LENGTHS)
@@ -500,6 +533,20 @@ YOUR ROLE:
                 </GlassBox>
               </View>
             )}
+
+            {weightPlan?.goal ? (
+              <View style={styles.insightWrap}>
+                <GlassBox style={styles.planCard} borderRadius={16}>
+                  <Text style={styles.insightLabel}>WEIGHT GOAL · TODAY</Text>
+                  <Text style={styles.planTitle}>{weightPlan.goal.label}</Text>
+                  {(weightPlan.todayActions || []).map((line) => (
+                    <Text key={line} style={styles.planBody}>• {line}</Text>
+                  ))}
+                  <Text style={styles.planMuted}>{weightPlan.paceNote}</Text>
+                  <Text style={styles.planMuted}>{WEIGHT_DISCLAIMER}</Text>
+                </GlassBox>
+              </View>
+            ) : null}
 
             <View style={styles.insightWrap}>
               <GlassBox style={styles.planCard} borderRadius={16}>

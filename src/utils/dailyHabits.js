@@ -23,7 +23,10 @@ const FOCUS_CORE = {
   screens: 'screens',
   nutrition: 'nutrition',
   calm: 'breathwork',
+  weight: 'hydration',
 }
+
+const WEIGHT_CORE_IDS = ['hydration', 'exercise', 'nutrition', 'sleep']
 
 const FOCUS_COPY = {
   water: {
@@ -44,6 +47,12 @@ const FOCUS_COPY = {
   calm: {
     breathwork: { label: 'Do a 5 min stress reset', tip: 'Slow breathing is enough. Stop if you feel dizzy.' },
     meditation: { label: 'Sit for 10 min of mindfulness', tip: 'A short sit still counts.' },
+  },
+  weight: {
+    hydration: { label: 'Drink 2L of water', tip: 'Sip through the day, including around meals.' },
+    exercise: { label: 'Walk or move for 30 min', tip: 'Keep the pace comfortable and repeatable.' },
+    nutrition: { label: 'Eat a protein-and-plants meal', tip: 'Build a simple plate and stop when comfortably full.' },
+    sleep: { label: 'Aim for 8 hours of sleep', tip: 'Protect bedtime so hunger and energy stay steadier tomorrow.' },
   },
 }
 
@@ -103,11 +112,15 @@ export function generateLocalDailyHabits({ focusId, history, date = todayKey() }
     if (freq[a.id] !== freq[b.id]) return freq[a.id] - freq[b.id]
     return a.id.localeCompare(b.id)
   })
-  const pool = ranked.map((habit) => habit.id).filter((id) => id !== coreId)
+  const ids = []
+  if (focusId === 'weight') {
+    ids.push(...WEIGHT_CORE_IDS)
+  } else if (coreId) {
+    ids.push(coreId)
+  }
+  const pool = ranked.map((habit) => habit.id).filter((id) => !ids.includes(id))
   const start = pool.length ? hashDate(date + (focusId || 'default')) % pool.length : 0
   const rotated = pool.slice(start).concat(pool.slice(0, start))
-  const ids = []
-  if (coreId) ids.push(coreId)
   for (const id of rotated) {
     if (ids.length >= 5) break
     if (!ids.includes(id)) ids.push(id)
