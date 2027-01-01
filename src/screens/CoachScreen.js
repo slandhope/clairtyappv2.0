@@ -25,6 +25,15 @@ import {
   recommendFastPlan,
   takeCoachIntent,
 } from '../utils/fastingCoach'
+import {
+  FOCUS_OPTIONS,
+  HABIT_DISCLAIMER,
+  applyFocusAndPlan,
+  ensureTodayHabitPlan,
+  isFocusRequest,
+  loadFocusGoal,
+  summarizePlan,
+} from '../utils/dailyHabits'
 
 
 const QUICK_PROMPTS = [
@@ -94,6 +103,9 @@ export default function CoachScreen({ data, fasting }) {
   const [aiWhy, setAiWhy] = useState('')
   const [planSource, setPlanSource] = useState('local')
   const [showLonger, setShowLonger] = useState(false)
+  const [focusGoal, setFocusGoal] = useState(null)
+  const [habitPlan, setHabitPlan] = useState(null)
+  const [settingFocus, setSettingFocus] = useState(false)
   const scrollRef = useRef(null)
   const localPlan = useMemo(() => recommendFastPlan({ fasting, data }), [fasting, data])
   const fastingRef = useRef(fasting)
@@ -235,7 +247,37 @@ YOUR ROLE:
 {"goals":[{"habitId":"exercise","target":"30 min movement","tip":"Daily movement boosts energy"},{"habitId":"hydration","target":"2.5L water","tip":"Stay hydrated for focus"}],"newHabit":{"id":"gratitude","label":"5 min gratitude","emoji":"🙏","tip":"Gratitude increases positivity by 15%"}}
 3. Proactively notice patterns
 4. Be science-grounded, never preachy, max 150 words unless generating goals
-5. Fasting guidance is general wellness information, never medical advice. Default fast recommendations stay between 12 and 18 hours unless the user explicitly chooses longer.`
+5. Fasting guidance is general wellness information, never medical advice. Default fast recommendations stay between 12 and 18 hours unless the user explicitly chooses longer.
+6. Today's Home habits should follow the user's stated focus plus recent habit history. Habit advice is general wellness information, never medical advice.`
+  }
+
+  const refreshHabitPlan = useCallback(async () => {
+    const goal = await loadFocusGoal()
+    setFocusGoal(goal)
+    setHabitPlan(await ensureTodayHabitPlan({ data, focus: goal, tryApi: false }))
+  }, [data])
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshHabitPlan()
+    }, [refreshHabitPlan])
+  )
+
+  const setTodayFocus = async (focusInput) => {
+    setSettingFocus(true)
+    try {
+      const plan = await applyFocusAndPlan(focusInput, data, { tryApi: true })
+      setFocusGoal(plan.focus)
+      setHabitPlan(plan)
+      setMessages((prev) => [...prev, { role: 'assistant', content: summarizePlan(plan) }])
+    } catch (e) {
+      const plan = await applyFocusAndPlan(focusInput, data, { tryApi: false })
+      setFocusGoal(plan.focus)
+      setHabitPlan(plan)
+      setMessages((prev) => [...prev, { role: 'assistant', content: summarizePlan(plan) }])
+    }
+    setSettingFocus(false)
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100)
   }
 
   const sendMessage = async (text) => {
@@ -247,6 +289,12 @@ YOUR ROLE:
     setMessages(newMessages)
     setLoading(true)
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100)
+
+    if (isFocusRequest(msg)) {
+      await setTodayFocus(msg)
+      setLoading(false)
+      return
+    }
 
     try {
       const userId = await AsyncStorage.getItem('user-id')
@@ -274,44 +322,15 @@ YOUR ROLE:
 
   const generateDailyGoals = async () => {
     setGeneratingGoals(true)
-    const msg = 'Analyze my data and generate my personalized daily goals for today. Return them in the JSON format specified in your instructions. Return ONLY the JSON, nothing else.'
-    const newMessages = [...messages, { role: 'user', content: msg }]
-    setMessages(newMessages)
-    setLoading(true)
-    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100)
-
-    try {
-      const json = await chatWithTimeout({
-        system: buildSystemPrompt(),
-        messages: newMessages.slice(-6)
-      })
-      console.log('chat response:', JSON.stringify(json))
-      const reply = json.content?.[0]?.text || ''
-
-      try {
-        const jsonMatch = reply.match(/\{[\s\S]*\}/)
-        if(jsonMatch) {
-          const parsed = JSON.parse(jsonMatch[0])
-          const today = new Date().toISOString().split('T')[0]
-          if(parsed.goals) {
-            await AsyncStorage.setItem('ai-goals', JSON.stringify(parsed.goals))
-            await AsyncStorage.setItem('ai-goals-date', today)
-          }
-          if(parsed.newHabit) {
-            await AsyncStorage.setItem('ai-new-habit', JSON.stringify(parsed.newHabit))
-          }
-          setMessages(prev => [...prev, { role: 'assistant', content: 'Your personalized goals for today have been set! Check your Home screen to see them.' }])
-        } else {
-          setMessages(prev => [...prev, { role: 'assistant', content: reply }])
-        }
-      } catch(e) {
-        setMessages(prev => [...prev, { role: 'assistant', content: reply }])
-      }
-    } catch(e) {
-      setMessages(prev => [...prev, { role: 'assistant', content: "Sorry, couldn't generate goals right now." }])
-    }
-
-    setLoading(false)
+    const goal = focusGoal || await loadFocusGoal()
+    const plan = await ensureTodayHabitPlan({
+      data,
+      focus: goal,
+      force: true,
+      tryApi: true,
+    })
+    setHabitPlan(plan)
+    setMessages(prev => [...prev, { role: 'assistant', content: summarizePlan(plan) + ' Check your Home screen to see them.' }])
     setGeneratingGoals(false)
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100)
   }
@@ -338,8 +357,8 @@ YOUR ROLE:
   }
 
   const prompts = active
-    ? [`What should I do in hour ${live.hourNow}?`, 'I feel hungry — what should I do?', ...QUICK_PROMPTS.slice(0, 1)]
-    : ['Help me plan today’s fast', ...QUICK_PROMPTS]
+    ? [`What should I do in hour ${live.hourNow}?`, 'I feel hungry — what should I do?', 'I want to drink more water today']
+    : ['I want to drink more water today', 'Help me sleep better tonight', 'Help me plan today’s fast', ...QUICK_PROMPTS.slice(0, 1)]
 
   const customizeLengths = (showLonger || fasting?.showLonger)
     ? STANDARD_LENGTHS.concat(LONGER_LENGTHS)
@@ -481,6 +500,34 @@ YOUR ROLE:
                 </GlassBox>
               </View>
             )}
+
+            <View style={styles.insightWrap}>
+              <GlassBox style={styles.planCard} borderRadius={16}>
+                <Text style={styles.insightLabel}>TODAY’S HOME HABITS</Text>
+                <Text style={styles.planTitle}>What do you want to focus on?</Text>
+                <Text style={styles.planBody}>
+                  Tell Coach a goal such as drink water, sleep, walk, or less screens. Today’s Home list is built from that goal plus recent habit history, and it can change tomorrow. Yesterday’s checks stay in history.
+                </Text>
+                <View style={styles.chipWrap}>
+                  {FOCUS_OPTIONS.map((option) => (
+                    <TouchableOpacity
+                      key={option.id}
+                      onPress={() => setTodayFocus(option)}
+                      disabled={settingFocus}
+                      style={[styles.chip, focusGoal?.id === option.id && { borderColor: accent.light, backgroundColor: 'rgba(255,255,255,0.12)' }]}
+                    >
+                      <Text style={styles.chipText}>{option.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                {habitPlan?.habits?.length ? (
+                  <Text style={styles.planMuted}>
+                    Today: {habitPlan.habits.map((habit) => habit.label).join(' · ')}
+                  </Text>
+                ) : null}
+                <Text style={styles.planMuted}>{HABIT_DISCLAIMER}</Text>
+              </GlassBox>
+            </View>
 
             {/* action cards */}
             <View style={styles.insightWrap}>

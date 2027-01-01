@@ -113,7 +113,7 @@ function TabNavigator({ data, profile, wallpaper, fasting }) {
       <Tab.Screen name='Home'>
         {({ navigation }) => (
           <ErrorBoundary>
-            <HomeScreen data={data} profile={profile} wallpaper={wallpaper} onSettingsPress={() => navigation.navigate('Settings')} />
+            <HomeScreen data={data} profile={profile} wallpaper={wallpaper} navigation={navigation} onSettingsPress={() => navigation.navigate('Settings')} />
           </ErrorBoundary>
         )}
       </Tab.Screen>

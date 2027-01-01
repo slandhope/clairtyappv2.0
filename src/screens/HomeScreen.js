@@ -1,6 +1,6 @@
 import { Feather, Ionicons } from '@expo/vector-icons'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { useFocusEffect } from '@react-navigation/native'
+import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import * as Haptics from 'expo-haptics'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useCallback, useEffect, useState } from 'react'
@@ -15,6 +15,7 @@ import { calcScore } from '../constants'
 import { useFitnessData } from '../hooks/useFitnessData'
 import { useTheme } from '../hooks/useTheme'
 import { apiCall } from '../utils/api'
+import { HABIT_DISCLAIMER, ensureTodayHabitPlan } from '../utils/dailyHabits'
 
 const { width } = Dimensions.get('window')
 const RAILWAY_URL = 'https://clarity-app-production-e136.up.railway.app'
@@ -123,10 +124,12 @@ function ContentCard({ item, accent, onPlay }) {
   )
 }
 
-export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }) {
+export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, navigation: navigationProp }) {
   const { todayHabits, streak, toggleHabit, history } = data
   const { accent } = useTheme()
   const insets = useSafeAreaInsets()
+  const navigation = useNavigation()
+  const nav = navigationProp || navigation
   const { steps = 0 } = useFitnessData(toggleHabit, todayHabits)
   const realDistance = (steps * 0.76) / 1000
 
@@ -136,12 +139,13 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }
   const [selectedMood, setSelectedMood] = useState(null)
   const [playingAudio, setPlayingAudio] = useState(null)
   const [playingVideo, setPlayingVideo] = useState(null)
-  const [aiHabits, setAiHabits] = useState([])
-  const [completedHabits, setCompletedHabits] = useState([])
-  const [loadingHabit, setLoadingHabit] = useState(null)
+  const [dailyPlan, setDailyPlan] = useState(null)
   const [freezes, setFreezes] = useState(0)
 
-  const totalHabits = aiHabits.length + completedHabits.length
+  const planHabits = dailyPlan?.habits || []
+  const completedHabits = planHabits.filter((habit) => todayHabits.includes(habit.id))
+  const remainingHabits = planHabits.filter((habit) => !todayHabits.includes(habit.id))
+  const totalHabits = planHabits.length
   const score = totalHabits > 0 ? Math.round((completedHabits.length / totalHabits) * 100) : 0
 
   useEffect(function () {
@@ -151,19 +155,14 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }
       .catch(function () { })
   }, [])
 
-  const loadAiHabits = useCallback(async () => {
+  const loadDailyHabits = useCallback(async () => {
     try {
-      const userId = await AsyncStorage.getItem('user-id')
-      if (!userId) return
-      console.log('Loading habits for:', userId)
-      const res = await apiCall('/api/daily-habits/' +  userId)
-      const json = await res.json()
-      if (json.habits) setAiHabits(json.habits)
-      if (json.completed) setCompletedHabits(json.completed)
+      const plan = await ensureTodayHabitPlan({ data, tryApi: false })
+      setDailyPlan(plan)
     } catch (e) {
       console.log('load habits error:', e.message)
     }
-  }, [])
+  }, [data])
 
   const loadFreezes = useCallback(async () => {
     try {
@@ -177,40 +176,24 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }
 
   useFocusEffect(
     useCallback(() => {
-      loadAiHabits()
+      loadDailyHabits()
       loadFreezes()
-    }, [loadAiHabits, loadFreezes])
+    }, [loadDailyHabits, loadFreezes])
   )
 
-  const handleAiHabitComplete = async (habit) => {
-    if (loadingHabit) return
-    setLoadingHabit(habit.id)
+  useEffect(() => {
+    if (totalHabits > 0 && completedHabits.length === totalHabits) setCelebrating(true)
+    else setCelebrating(false)
+  }, [completedHabits.length, totalHabits])
+
+  const handleHabitToggle = async (habit) => {
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-
-    try {
-      const userId = await AsyncStorage.getItem('user-id')
-      const res = await apiCall('/api/complete-habit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, habitId: habit.id })
-      })
-      const json = await res.json()
-      if (json.habits) setAiHabits(json.habits)
-      if (json.completed) setCompletedHabits(json.completed)
-
-      if (json.newHabit) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-        Alert.alert('✨ Habit Complete!', 'AI added a new habit: ' + json.newHabit.label)
-      }
-    } catch (e) {
-      console.log('complete habit error:', e.message)
-    }
-    setLoadingHabit(null)
+    toggleHabit(habit.id)
   }
 
   const moveProgress = Math.min(score / 100, 1)
   const exerciseProgress = todayHabits.includes('exercise') ? 1 : 0
-  const standProgress = completedHabits.length / Math.max(totalHabits, 5)
+  const standProgress = completedHabits.length / Math.max(totalHabits, 1)
   const standHours = completedHabits.length * 2
 
   const sparkData = Array.from({ length: 7 }, function (_, i) {
@@ -371,27 +354,37 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }
           <GlassCard>
             <View style={styles.cardHeader}>
               <Text style={styles.cardTitle}>✦ TODAYS HABITS</Text>
-              <Text style={[styles.cardPct, { color: accent.primary }]}>{completedHabits.length}/{totalHabits || 5}</Text>
+              <Text style={[styles.cardPct, { color: accent.primary }]}>{completedHabits.length}/{totalHabits || 0}</Text>
             </View>
+            {dailyPlan?.focus?.label ? (
+              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12, marginBottom: 8 }}>
+                Today’s focus: {dailyPlan.focus.label}
+              </Text>
+            ) : (
+              <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12, marginBottom: 8 }}>
+                Tell Coach what you want to focus on, and today’s list will follow that goal.
+              </Text>
+            )}
+            <TouchableOpacity onPress={() => nav.navigate('Coach')} style={{ marginBottom: 8 }}>
+              <Text style={{ color: accent.light, fontWeight: '700', fontSize: 13 }}>Set today’s focus with Coach</Text>
+            </TouchableOpacity>
             <View style={[styles.progressTrack, { backgroundColor: 'rgba(255,255,255,0.1)' }]}>
               <LinearGradient colors={accent.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.progressFill, { width: (totalHabits > 0 ? (completedHabits.length / totalHabits) * 100 : 0) + '%' }]} />
             </View>
 
-            {aiHabits.length === 0 && completedHabits.length === 0 && (
+            {planHabits.length === 0 && (
               <View style={{ paddingVertical: 20, alignItems: 'center' }}>
-                <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 13 }}>Loading your AI-personalized habits...</Text>
+                <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 13 }}>Building today’s habit list…</Text>
               </View>
             )}
 
-            {aiHabits.map(function (habit, i) {
-              const isLoading = loadingHabit === habit.id
+            {remainingHabits.map(function (habit, i) {
               return (
                 <TouchableOpacity
                   key={habit.id}
-                  onPress={function () { handleAiHabitComplete(habit) }}
+                  onPress={function () { handleHabitToggle(habit) }}
                   activeOpacity={0.7}
-                  disabled={isLoading}
-                  style={[styles.habitRow, i < aiHabits.length - 1 && { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)' }]}
+                  style={[styles.habitRow, i < remainingHabits.length - 1 && { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)' }]}
                 >
                   <View style={[styles.habitCheck, { borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.3)' }]} />
                   <Text style={styles.habitEmoji}>{habit.emoji || '✨'}</Text>
@@ -409,22 +402,24 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }
             {completedHabits.length > 0 && (
               <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)' }}>
                 <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 10, letterSpacing: 1, marginBottom: 8 }}>✓ COMPLETED TODAY</Text>
-                {completedHabits.map(function (label, i) {
+                {completedHabits.map(function (habit) {
                   return (
-                    <View key={i} style={styles.habitRow}>
+                    <TouchableOpacity key={habit.id} onPress={function () { handleHabitToggle(habit) }} style={styles.habitRow}>
                       <View style={[styles.habitCheck, { borderWidth: 0 }]}>
                         <LinearGradient colors={accent.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.habitCheckGrad}>
                           <Feather name='check' size={12} color='#fff' />
                         </LinearGradient>
                       </View>
+                      <Text style={styles.habitEmoji}>{habit.emoji || '✨'}</Text>
                       <View style={{ flex: 1 }}>
-                        <Text style={[styles.habitName, { color: 'rgba(255,255,255,0.5)', textDecorationLine: 'line-through' }]}>{label}</Text>
+                        <Text style={[styles.habitName, { color: 'rgba(255,255,255,0.5)', textDecorationLine: 'line-through' }]}>{habit.label}</Text>
                       </View>
-                    </View>
+                    </TouchableOpacity>
                   )
                 })}
               </View>
             )}
+            <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11, lineHeight: 16, marginTop: 8 }}>{HABIT_DISCLAIMER}</Text>
           </GlassCard>
 
           <TouchableOpacity onPress={function () { setShowMood(true) }} activeOpacity={0.8}>
