@@ -4,11 +4,12 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import * as Haptics from 'expo-haptics'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Dimensions, FlatList, Image, ImageBackground, Modal, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Alert, Dimensions, FlatList, Image, Modal, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Path } from 'react-native-svg'
 import AudioPlayer from '../components/AudioPlayer'
 import GlassCard from '../components/GlassCard'
+import WallpaperScreen from '../components/WallpaperScreen'
 import ProfileAvatar from '../components/ProfileAvatar'
 import VideoPlayer from '../components/VideoPlayer'
 import { calcScore } from '../constants'
@@ -270,16 +271,11 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
     )
   }
 
-  const { currentWallpaper } = wallpaper || {}
-  const wallpaperSource = currentWallpaper?.uri
-    ? { uri: currentWallpaper.uri }
-    : require('../../assets/wallpaper.png')
-
   console.log('[Clarity] Home content mounted')
 
   return (
-    <ImageBackground source={wallpaperSource} style={{ flex: 1, backgroundColor: '#12121a' }} resizeMode='cover'>
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', paddingTop: insets.top }}>
+    <WallpaperScreen wallpaper={wallpaper}>
+      <View style={{ flex: 1, paddingTop: insets.top }}>
 
         <View style={styles.header}>
           <View style={styles.logoRow}>
@@ -594,7 +590,7 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
       {playingAudio && <AudioPlayer item={playingAudio} onClose={function () { setPlayingAudio(null) }} />}
       {playingVideo && <VideoPlayer videoId={playingVideo} onClose={function () { setPlayingVideo(null) }} />}
 
-    </ImageBackground>
+    </WallpaperScreen>
   )
 }
 

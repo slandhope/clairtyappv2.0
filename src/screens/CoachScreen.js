@@ -25,6 +25,7 @@ import {
   takeCoachIntent,
 } from '../utils/fastingCoach'
 import { CLAUDE_UNREACHABLE, COACH_CHAT_TIMEOUT_MS, coachChat } from '../utils/coachApi'
+import WallpaperScreen from '../components/WallpaperScreen'
 import {
   FOCUS_OPTIONS,
   HABIT_DISCLAIMER,
@@ -98,7 +99,7 @@ function GlassBox({ children, style, borderRadius = 20 }) {
   )
 }
 
-export default function CoachScreen({ data, fasting }) {
+export default function CoachScreen({ data, fasting, wallpaper }) {
   const { accent } = useTheme()
   const insets = useSafeAreaInsets()
   const navigation = useNavigation()
@@ -458,7 +459,7 @@ YOUR ROLE:
     : STANDARD_LENGTHS
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#12121a' }}>
+    <WallpaperScreen wallpaper={wallpaper}>
       <SafeAreaView style={styles.safe} edges={['top']}>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
@@ -468,7 +469,7 @@ YOUR ROLE:
           {/* header */}
           <View style={styles.header}>
             <View>
-              <Text style={styles.dateText}>{getDate()}</Text>
+              <Text style={[styles.dateText, { color: accent.primary }]}>{getDate()}</Text>
               <Text style={styles.greeting}>{getGreeting()}, ✨</Text>
             </View>
             <GlassBox style={styles.profilePill} borderRadius={30}>
@@ -493,7 +494,7 @@ YOUR ROLE:
           >
             {/* coach identity */}
             <View style={styles.coachRow}>
-              <LinearGradient colors={['#7c3aed', '#a855f7']} style={styles.coachAvatar}>
+              <LinearGradient colors={accent.gradient} style={styles.coachAvatar}>
                 <Text style={styles.coachAvatarIcon}>✦</Text>
               </LinearGradient>
               <View>
@@ -548,7 +549,7 @@ YOUR ROLE:
                               <TouchableOpacity
                                 key={hours}
                                 onPress={() => setCustomHours(hours)}
-                                style={[styles.chip, customHours === hours && { borderColor: accent.light, backgroundColor: 'rgba(255,255,255,0.12)' }]}
+                                style={[styles.chip, customHours === hours && { borderColor: accent.primary, backgroundColor: 'rgba(255,255,255,0.12)' }]}
                               >
                                 <Text style={styles.chipText}>{hours}h</Text>
                                 <Text style={styles.chipHint}>{LENGTH_HINTS[hours]}</Text>
@@ -560,7 +561,7 @@ YOUR ROLE:
                           )}
                           {!(showLonger || fasting?.showLonger) && (
                             <TouchableOpacity onPress={() => setShowLonger(true)}>
-                              <Text style={[styles.planLink, { color: accent.light }]}>Choose a longer fast</Text>
+                              <Text style={[styles.planLink, { color: accent.primary }]}>Choose a longer fast</Text>
                             </TouchableOpacity>
                           )}
                           <View style={styles.planActions}>
@@ -649,7 +650,7 @@ YOUR ROLE:
                       key={option.id}
                       onPress={() => setTodayFocus(option)}
                       disabled={settingFocus}
-                      style={[styles.chip, focusGoal?.id === option.id && { borderColor: accent.light, backgroundColor: 'rgba(255,255,255,0.12)' }]}
+                      style={[styles.chip, focusGoal?.id === option.id && { borderColor: accent.primary, backgroundColor: 'rgba(255,255,255,0.12)' }]}
                     >
                       <Text style={styles.chipText}>{option.label}</Text>
                     </TouchableOpacity>
@@ -708,7 +709,7 @@ YOUR ROLE:
               {messages.map((msg, i) => (
                 <View key={i} style={[styles.msgRow, msg.role === 'user' ? styles.msgRowUser : styles.msgRowAssistant]}>
                   {msg.role === 'assistant' && (
-                    <LinearGradient colors={['#7c3aed', '#a855f7']} style={styles.msgAvatar}>
+                    <LinearGradient colors={accent.gradient} style={styles.msgAvatar}>
                       <Text style={{ fontSize: 10, color: '#fff' }}>✦</Text>
                     </LinearGradient>
                   )}
@@ -722,7 +723,7 @@ YOUR ROLE:
               ))}
               {loading && (
                 <View style={[styles.msgRow, styles.msgRowAssistant]}>
-                  <LinearGradient colors={['#7c3aed', '#a855f7']} style={styles.msgAvatar}>
+                  <LinearGradient colors={accent.gradient} style={styles.msgAvatar}>
                     <Text style={{ fontSize: 10, color: '#fff' }}>✦</Text>
                   </LinearGradient>
                   <GlassBox style={styles.msgBubble} borderRadius={18}>
@@ -759,7 +760,7 @@ YOUR ROLE:
 
         </KeyboardAvoidingView>
       </SafeAreaView>
-    </View>
+    </WallpaperScreen>
   )
 }
 

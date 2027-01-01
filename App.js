@@ -117,8 +117,8 @@ function TabNavigator({ data, profile, wallpaper, fasting }) {
           </ErrorBoundary>
         )}
       </Tab.Screen>
-      <Tab.Screen name='Fast'>{() => <ErrorBoundary><FastingScreen fasting={fasting} data={data} /></ErrorBoundary>}</Tab.Screen>
-      <Tab.Screen name='Coach'>{() => <ErrorBoundary><CoachScreen data={data} fasting={fasting} /></ErrorBoundary>}</Tab.Screen>
+      <Tab.Screen name='Fast'>{() => <ErrorBoundary><FastingScreen fasting={fasting} data={data} wallpaper={wallpaper} /></ErrorBoundary>}</Tab.Screen>
+      <Tab.Screen name='Coach'>{() => <ErrorBoundary><CoachScreen data={data} fasting={fasting} wallpaper={wallpaper} /></ErrorBoundary>}</Tab.Screen>
       <Tab.Screen name='Stats'>{({ navigation }) => <ErrorBoundary><StatsScreen data={data} navigation={navigation} /></ErrorBoundary>}</Tab.Screen>
       <Tab.Screen name='Premium'>{() => <ErrorBoundary><PremiumScreen /></ErrorBoundary>}</Tab.Screen>
     </Tab.Navigator>
@@ -233,10 +233,10 @@ function App() {
             {() => <TabNavigator data={data} profile={profile} wallpaper={wallpaper} fasting={fasting} />}
           </Stack.Screen>
           <Stack.Screen name='FastingHistory' options={{ gestureEnabled: true, animation: 'slide_from_right' }}>
-            {() => <FastingHistoryScreen fasting={fasting} />}
+            {() => <FastingHistoryScreen fasting={fasting} wallpaper={wallpaper} />}
           </Stack.Screen>
           <Stack.Screen name='FastingProtocol' options={{ gestureEnabled: true, animation: 'slide_from_right' }}>
-            {() => <FastingProtocolScreen fasting={fasting} />}
+            {() => <FastingProtocolScreen fasting={fasting} wallpaper={wallpaper} />}
           </Stack.Screen>
           <Stack.Screen name='AnalyticsDetail' options={{ gestureEnabled: true, animation: 'slide_from_bottom' }}>
             {(props) => <AnalyticsDetailScreen {...props} data={data} wallpaper={wallpaper} />}

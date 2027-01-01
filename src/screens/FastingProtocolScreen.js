@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react'
 import { Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import GlassCard from '../components/GlassCard'
+import WallpaperScreen from '../components/WallpaperScreen'
 import {
   COMING_SOON_TRACKS,
   EXTENDED_DISCLAIMER,
@@ -30,7 +31,7 @@ const LOG_FIELDS = [
   { key: 'notes', label: 'Adjustments for next cycle' },
 ]
 
-export default function FastingProtocolScreen({ fasting }) {
+export default function FastingProtocolScreen({ fasting, wallpaper }) {
   const navigation = useNavigation()
   const { accent } = useTheme()
   const [openNote, setOpenNote] = useState(null)
@@ -53,7 +54,7 @@ export default function FastingProtocolScreen({ fasting }) {
   const archive = () => setConfirmArchive(true)
 
   return (
-    <View style={{ flex: 1, backgroundColor: 'rgba(8,8,18,0.92)' }}>
+    <WallpaperScreen wallpaper={wallpaper}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.back}>
@@ -78,7 +79,7 @@ export default function FastingProtocolScreen({ fasting }) {
 
           <Text style={styles.sectionLabel}>OTHER TRACKS</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.trackRow}>
-            <View style={[styles.trackCard, { borderColor: accent.light }]}>
+            <View style={[styles.trackCard, { borderColor: accent.primary }]}>
               <Text style={styles.trackTitle}>Longevity</Text>
               <Text style={styles.trackSub}>Available now</Text>
             </View>
@@ -95,10 +96,10 @@ export default function FastingProtocolScreen({ fasting }) {
             const selected = item.id === variant.id
             return (
               <TouchableOpacity key={item.id} onPress={() => pickVariant(item.id)}>
-                <GlassCard style={selected ? { borderColor: accent.light, borderWidth: 1 } : null}>
+                <GlassCard style={selected ? { borderColor: accent.primary, borderWidth: 1 } : null}>
                   <View style={styles.variantHead}>
                     <Text style={styles.variantName}>{item.name}</Text>
-                    {item.isDefault ? <Text style={[styles.defaultTag, { color: accent.light }]}>DEFAULT</Text> : null}
+                    {item.isDefault ? <Text style={[styles.defaultTag, { color: accent.primary }]}>DEFAULT</Text> : null}
                   </View>
                   <Text style={styles.variantLabel}>{item.label} · {item.days}</Text>
                   <Text style={styles.sub}>{item.summary}</Text>
@@ -232,7 +233,7 @@ export default function FastingProtocolScreen({ fasting }) {
           </View>
         </View>
       </Modal>
-    </View>
+    </WallpaperScreen>
   )
 }
 

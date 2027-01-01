@@ -5,10 +5,11 @@ import { useState } from 'react'
 import { Modal, ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import GlassCard from '../components/GlassCard'
+import WallpaperScreen from '../components/WallpaperScreen'
 import { formatHoursLabel, formatWhen } from '../constants/fasting'
 import { useTheme } from '../hooks/useTheme'
 
-export default function FastingHistoryScreen({ fasting }) {
+export default function FastingHistoryScreen({ fasting, wallpaper }) {
   const navigation = useNavigation()
   const { accent } = useTheme()
   const [importText, setImportText] = useState('')
@@ -41,7 +42,7 @@ export default function FastingHistoryScreen({ fasting }) {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: 'rgba(8,8,18,0.92)' }}>
+    <WallpaperScreen wallpaper={wallpaper}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.back}>
@@ -146,7 +147,7 @@ export default function FastingHistoryScreen({ fasting }) {
           </View>
         </View>
       </Modal>
-    </View>
+    </WallpaperScreen>
   )
 }
 

@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context'
 import FastRing from '../components/FastRing'
 import GlassCard from '../components/GlassCard'
+import WallpaperScreen from '../components/WallpaperScreen'
 import {
   ALL_LENGTHS,
   EXTENDED_DISCLAIMER,
@@ -49,7 +50,7 @@ function Stepper({ label, value, onChange, min, max }) {
   )
 }
 
-export default function FastingScreen({ fasting, data }) {
+export default function FastingScreen({ fasting, data, wallpaper }) {
   const navigation = useNavigation()
   const { accent } = useTheme()
   const [now, setNow] = useState(() => Date.now())
@@ -142,14 +143,16 @@ export default function FastingScreen({ fasting, data }) {
 
   if (!fasting.loaded) {
     return (
-      <View style={styles.loading}>
-        <Text style={styles.muted}>Loading fast…</Text>
-      </View>
+      <WallpaperScreen wallpaper={wallpaper}>
+        <View style={styles.loading}>
+          <Text style={styles.muted}>Loading fast…</Text>
+        </View>
+      </WallpaperScreen>
     )
   }
 
   return (
-    <View style={styles.screen}>
+    <WallpaperScreen wallpaper={wallpaper}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.header}>
@@ -166,7 +169,7 @@ export default function FastingScreen({ fasting, data }) {
             <GlassCard>
               <Text style={styles.disclaimer}>{MEDICAL_DISCLAIMER}</Text>
               <TouchableOpacity onPress={fasting.dismissDisclaimer}>
-                <Text style={[styles.link, { color: accent.light }]}>Got it</Text>
+                <Text style={[styles.link, { color: accent.primary }]}>Got it</Text>
               </TouchableOpacity>
             </GlassCard>
           )}
@@ -228,7 +231,7 @@ export default function FastingScreen({ fasting, data }) {
               status={active ? (coach.goalReached ? 'GOAL REACHED' : 'FASTING') : 'READY'}
               subtitle={active ? (coach.goalReached ? 'You can end whenever you feel ready' : coach.stageTitle) : 'Start when your last meal is done'}
               detail={active ? coach.stageBody : 'Your body is digesting'}
-              color={accent.light}
+              color={accent.primary}
             />
           </View>
 
@@ -303,7 +306,7 @@ export default function FastingScreen({ fasting, data }) {
                   key={hours}
                   disabled={!!active}
                   onPress={() => pickLength(hours)}
-                  style={[styles.lengthRow, selected && { borderColor: accent.light, backgroundColor: 'rgba(255,255,255,0.08)' }]}
+                  style={[styles.lengthRow, selected && { borderColor: accent.primary, backgroundColor: 'rgba(255,255,255,0.08)' }]}
                 >
                   <View>
                     <Text style={styles.lengthHours}>{hours} hours</Text>
@@ -314,7 +317,7 @@ export default function FastingScreen({ fasting, data }) {
               )
             })}
             <TouchableOpacity onPress={() => fasting.setShowLonger(!fasting.showLonger)}>
-              <Text style={[styles.link, { color: accent.light }]}>
+              <Text style={[styles.link, { color: accent.primary }]}>
                 {fasting.showLonger ? 'Hide longer fasts' : 'Show longer fasts'}
               </Text>
             </TouchableOpacity>
@@ -326,7 +329,7 @@ export default function FastingScreen({ fasting, data }) {
               <Text style={styles.stageName}>{coach.stageTitle}</Text>
               <Text style={styles.body}>{coach.stageBody}</Text>
               <TouchableOpacity onPress={() => askCoach('fast-guidance')} style={{ marginBottom: 8 }}>
-                <Text style={[styles.link, { color: accent.light }]}>Open Coach for this hour</Text>
+                <Text style={[styles.link, { color: accent.primary }]}>Open Coach for this hour</Text>
               </TouchableOpacity>
               <Text style={styles.muted}>
                 {coach.goalReached
@@ -334,7 +337,7 @@ export default function FastingScreen({ fasting, data }) {
                   : `${formatHoursLabel(coach.remainingHours)} left to your ${goalHours}h goal.`}
               </Text>
               <TouchableOpacity onPress={() => setShowHours(!showHours)} style={{ marginTop: 10 }}>
-                <Text style={[styles.link, { color: accent.light }]}>
+                <Text style={[styles.link, { color: accent.primary }]}>
                   {showHours ? 'Hide hour-by-hour notes' : 'Show hour-by-hour notes'}
                 </Text>
               </TouchableOpacity>
@@ -432,7 +435,7 @@ export default function FastingScreen({ fasting, data }) {
               </TouchableOpacity>
             ))}
             <TouchableOpacity onPress={() => { fasting.setShowLonger(true); }}>
-              <Text style={[styles.link, { color: accent.light, textAlign: 'center' }]}>Show longer fasts</Text>
+              <Text style={[styles.link, { color: accent.primary, textAlign: 'center' }]}>Show longer fasts</Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
@@ -529,13 +532,12 @@ export default function FastingScreen({ fasting, data }) {
           </View>
         </View>
       </Modal>
-    </View>
+    </WallpaperScreen>
   )
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: 'rgba(8,8,18,0.82)' },
-  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(8,8,18,0.82)' },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: 20, paddingBottom: 160 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, marginTop: 8 },
   kicker: { color: 'rgba(255,255,255,0.5)', letterSpacing: 2, fontSize: 11, fontWeight: '700' },
