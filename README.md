@@ -25,6 +25,7 @@ On the login screen use **Continue with Apple** or **Continue as guest** (Google
 - Solid tab bar (no glass shell that can go blank in Expo Go)
 - `react-native-gesture-handler` root import + `GestureHandlerRootView`
 - Guest login supported
+- Fast tab: local-only fasting timer, hour-by-hour notes, streak heatmap, history, and a longevity checklist (not medical advice)
 
 ## Marker
 
