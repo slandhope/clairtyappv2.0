@@ -2,7 +2,7 @@ import 'react-native-gesture-handler'
 import { Feather } from '@expo/vector-icons'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
-import { DarkTheme, NavigationContainer, useIsFocused } from '@react-navigation/native'
+import { DarkTheme, NavigationContainer } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { registerRootComponent } from 'expo'
 import * as Haptics from 'expo-haptics'
@@ -13,6 +13,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 
+import ErrorBoundary from './src/components/ErrorBoundary'
 import { useClarityData } from './src/hooks/useClarityData'
 import { useFastingData } from './src/hooks/useFastingData'
 import { useFitnessData } from './src/hooks/useFitnessData'
@@ -42,8 +43,8 @@ const NAV_THEME = {
   ...DarkTheme,
   colors: {
     ...DarkTheme.colors,
-    background: 'transparent',
-    card: 'transparent',
+    background: '#12121a',
+    card: '#12121a',
   },
 }
 
@@ -103,35 +104,23 @@ function SolidTabBar({ state, navigation }) {
   )
 }
 
-function VisibleTab({ children }) {
-  const focused = useIsFocused()
-  return (
-    <View
-      style={{ flex: 1, display: focused ? 'flex' : 'none', backgroundColor: 'transparent' }}
-      pointerEvents={focused ? 'auto' : 'none'}
-    >
-      {children}
-    </View>
-  )
-}
-
 function TabNavigator({ data, profile, wallpaper, fasting }) {
   return (
     <Tab.Navigator
       tabBar={(props) => <SolidTabBar {...props} />}
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: 'transparent', flex: 1 } }}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: '#12121a', flex: 1 } }}
     >
       <Tab.Screen name='Home'>
         {({ navigation }) => (
-          <VisibleTab>
+          <ErrorBoundary>
             <HomeScreen data={data} profile={profile} wallpaper={wallpaper} onSettingsPress={() => navigation.navigate('Settings')} />
-          </VisibleTab>
+          </ErrorBoundary>
         )}
       </Tab.Screen>
-      <Tab.Screen name='Fast'>{() => <VisibleTab><FastingScreen fasting={fasting} /></VisibleTab>}</Tab.Screen>
-      <Tab.Screen name='Coach'>{() => <VisibleTab><CoachScreen data={data} /></VisibleTab>}</Tab.Screen>
-      <Tab.Screen name='Stats'>{({ navigation }) => <VisibleTab><StatsScreen data={data} navigation={navigation} /></VisibleTab>}</Tab.Screen>
-      <Tab.Screen name='Premium'>{() => <VisibleTab><PremiumScreen /></VisibleTab>}</Tab.Screen>
+      <Tab.Screen name='Fast'>{() => <ErrorBoundary><FastingScreen fasting={fasting} /></ErrorBoundary>}</Tab.Screen>
+      <Tab.Screen name='Coach'>{() => <ErrorBoundary><CoachScreen data={data} /></ErrorBoundary>}</Tab.Screen>
+      <Tab.Screen name='Stats'>{({ navigation }) => <ErrorBoundary><StatsScreen data={data} navigation={navigation} /></ErrorBoundary>}</Tab.Screen>
+      <Tab.Screen name='Premium'>{() => <ErrorBoundary><PremiumScreen /></ErrorBoundary>}</Tab.Screen>
     </Tab.Navigator>
   )
 }
@@ -213,11 +202,13 @@ function App() {
       : require('./assets/wallpaper.png')
 
   const shell = (child) => (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#12121a' }}>
       <ThemeContext.Provider value={theme}>
         <SafeAreaProvider>
           <StatusBar style='light' />
-          {child}
+          <ErrorBoundary>
+            {child}
+          </ErrorBoundary>
         </SafeAreaProvider>
       </ThemeContext.Provider>
     </GestureHandlerRootView>
@@ -243,8 +234,9 @@ function App() {
     <View style={{ flex: 1, backgroundColor: '#0a0a1a' }}>
       <Image source={wallpaperSource} style={StyleSheet.absoluteFillObject} resizeMode='cover' />
       <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.4)' }]} pointerEvents='none' />
+      <View style={{ flex: 1 }}>
       <NavigationContainer theme={NAV_THEME}>
-        <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent', flex: 1 } }}>
+        <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#12121a', flex: 1 } }}>
           <Stack.Screen name='Tabs'>
             {() => <TabNavigator data={data} profile={profile} wallpaper={wallpaper} fasting={fasting} />}
           </Stack.Screen>
@@ -268,6 +260,7 @@ function App() {
           </Stack.Screen>
         </Stack.Navigator>
       </NavigationContainer>
+      </View>
     </View>
   )
 }

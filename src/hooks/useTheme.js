@@ -90,6 +90,17 @@ export function useThemeProvider() {
   return { isDark, toggleTheme, colors, accent, accentKey, setAccent, autoMode, modeLabel }
 }
 
+const FALLBACK_THEME = {
+  isDark: true,
+  toggleTheme: async () => {},
+  colors: {},
+  accent: ACCENT_COLORS.purple_dark,
+  accentKey: 'purple_dark',
+  setAccent: async () => {},
+  autoMode: false,
+  modeLabel: 'dark',
+}
+
 export function useTheme() {
-  return useContext(ThemeContext)
+  return useContext(ThemeContext) || FALLBACK_THEME
 }

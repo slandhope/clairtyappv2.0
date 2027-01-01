@@ -267,7 +267,7 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }
       }
       <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.4)' }]} pointerEvents='none' />
 
-      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent' }} edges={['top']}>
 
         <View style={styles.header}>
           <View style={styles.logoRow}>

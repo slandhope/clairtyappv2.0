@@ -7,7 +7,7 @@
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0a0a0f",
     "updates": {
-      "url": "https://u.expo.dev/c93d34f9-e72f-47e4-bef2-a4bc6467b5a9"
+      "enabled": false
     },
     "runtimeVersion": {
       "policy": "appVersion"

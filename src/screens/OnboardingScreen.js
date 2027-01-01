@@ -1,12 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as Haptics from 'expo-haptics'
-import { LinearGradient } from 'expo-linear-gradient'
-import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native'
+import { useState } from 'react'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import Swiper from 'react-native-swiper'
-import { COLORS } from '../constants'
-
-const { width } = Dimensions.get('window')
 
 const slides = [
   {
@@ -30,61 +26,104 @@ const slides = [
 ]
 
 export default function OnboardingScreen({ onDone }) {
-  const handleDone = async () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+  const [index, setIndex] = useState(0)
+  const slide = slides[index]
+  const last = index === slides.length - 1
+
+  const handleNext = async () => {
+    try {
+      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+    } catch (_) {}
+    if (!last) {
+      setIndex(index + 1)
+      return
+    }
+    try {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+    } catch (_) {}
     await AsyncStorage.setItem('onboarding-done', 'yes')
     onDone()
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <Swiper
-        loop={false}
-        dot={<View style={styles.dot} />}
-        activeDot={<View style={styles.dotActive} />}
-        paginationStyle={styles.pagination}
-        onIndexChanged={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-        }}
-      >
-        {slides.map((slide, i) => (
-          <View key={i} style={styles.slide}>
-            <Text style={styles.slideEmoji}>{slide.emoji}</Text>
-            <Text style={styles.slideTitle}>{slide.title}</Text>
-            <Text style={styles.slideSub}>{slide.subtitle}</Text>
-            <Text style={styles.slideDesc}>{slide.desc}</Text>
+    <View style={styles.root}>
+      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right', 'bottom']}>
+        <View style={styles.body}>
+          <Text style={styles.emoji}>{slide.emoji}</Text>
+          <Text style={styles.title}>{slide.title}</Text>
+          <Text style={styles.sub}>{slide.subtitle}</Text>
+          <Text style={styles.desc}>{slide.desc}</Text>
+          <View style={styles.dots}>
+            {slides.map((_, i) => (
+              <View key={i} style={[styles.dot, i === index && styles.dotActive]} />
+            ))}
           </View>
-        ))}
-      </Swiper>
+        </View>
 
-      <View style={styles.bottomBtns}>
-        <Pressable onPress={handleDone} style={styles.nextBtn}>
-          <LinearGradient
-            colors={['#6c5ce7', '#f472b6']}
-            start={{x:0,y:0}}
-            end={{x:1,y:0}}
-            style={styles.nextBtnGradient}
-          >
-            <Text style={styles.nextBtnText}>Get started →</Text>
-          </LinearGradient>
+        <Pressable onPress={handleNext} style={styles.btn} accessibilityRole='button'>
+          <Text style={styles.btnText}>{last ? 'Get started →' : 'Next →'}</Text>
         </Pressable>
-      </View>
-    </SafeAreaView>
+      </SafeAreaView>
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.bg },
-  slide: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingBottom: 120 },
-  slideEmoji: { fontSize: 80, marginBottom: 32 },
-  slideTitle: { fontSize: 28, fontWeight: '600', color: '#fff', textAlign: 'center', marginBottom: 10 },
-  slideSub: { fontSize: 16, color: '#a89ef0', textAlign: 'center', marginBottom: 16, fontWeight: '500' },
-  slideDesc: { fontSize: 14, color: 'rgba(255,255,255,0.5)', textAlign: 'center', lineHeight: 22 },
-  pagination: { bottom: 100 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#333', margin: 4 },
-  dotActive: { width: 20, height: 8, borderRadius: 4, backgroundColor: '#a78bfa', margin: 4 },
-  bottomBtns: { paddingHorizontal: 28, paddingBottom: 50 },
-  nextBtn: { borderRadius: 14, overflow: 'hidden' },
-  nextBtnGradient: { paddingVertical: 16, alignItems: 'center' },
-  nextBtnText: { color: '#fff', fontWeight: '600', fontSize: 16 },
+  root: {
+    flex: 1,
+    backgroundColor: '#12121a',
+  },
+  safe: {
+    flex: 1,
+    paddingHorizontal: 28,
+    justifyContent: 'space-between',
+    paddingBottom: 36,
+  },
+  body: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#1c1c28',
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    paddingHorizontal: 24,
+    marginVertical: 16,
+  },
+  emoji: { fontSize: 64, marginBottom: 20 },
+  title: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#fff',
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  sub: {
+    fontSize: 14,
+    color: '#c4b5fd',
+    fontWeight: '700',
+    textAlign: 'center',
+    marginBottom: 14,
+  },
+  desc: {
+    fontSize: 15,
+    color: 'rgba(255,255,255,0.65)',
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  dots: { flexDirection: 'row', gap: 8, marginTop: 28 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#333' },
+  dotActive: { width: 20, backgroundColor: '#a78bfa' },
+  btn: {
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: '#a78bfa',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  btnText: {
+    color: '#0a0a12',
+    fontSize: 17,
+    fontWeight: '800',
+  },
 })

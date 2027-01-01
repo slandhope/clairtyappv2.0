@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { GlassView } from 'expo-glass-effect';
+import { SolidSurface } from '../components/solidSurface';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
@@ -73,7 +73,7 @@ export default function PremiumScreen() {
 
           {/* Features */}
           <Text style={styles.sectionTitle}>EVERYTHING IN PRO</Text>
-          <GlassView style={styles.featureContainer} glassEffectStyle='regular'>
+          <SolidSurface style={styles.featureContainer}>
             {FEATURES.map((feature, i) => (
               <View key={i}>
                 <View style={styles.featureRow}>
@@ -91,7 +91,7 @@ export default function PremiumScreen() {
                 {i < FEATURES.length - 1 && <View style={styles.divider} />}
               </View>
             ))}
-          </GlassView>
+          </SolidSurface>
 
           {/* Plans */}
           <Text style={styles.sectionTitle}>CHOOSE YOUR PLAN</Text>
@@ -104,9 +104,8 @@ export default function PremiumScreen() {
               }}
               activeOpacity={0.9}
             >
-              <GlassView
+              <SolidSurface
                 style={[styles.planCard, selectedPlan === plan.id && styles.selectedPlan]}
-                glassEffectStyle='regular'
               >
                 <View style={styles.planInfo}>
                   <Text style={styles.planName}>{plan.name}</Text>
@@ -123,7 +122,7 @@ export default function PremiumScreen() {
                 {selectedPlan === plan.id && (
                   <View style={styles.selectedDot} />
                 )}
-              </GlassView>
+              </SolidSurface>
             </TouchableOpacity>
           ))}
 

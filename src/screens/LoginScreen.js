@@ -3,9 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as AppleAuthentication from 'expo-apple-authentication'
 import Constants, { ExecutionEnvironment } from 'expo-constants'
 import * as Haptics from 'expo-haptics'
-import { LinearGradient } from 'expo-linear-gradient'
 import { useState } from 'react'
-import { Alert, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { login } from '../utils/api'
 
@@ -47,8 +46,7 @@ export default function LoginScreen({ onLogin }) {
     const userId = await getOrCreateUserId()
     const loggedIn = await login(userId, firstName, loginType)
     if (!loggedIn) {
-      Alert.alert('Error', 'Could not connect to server. Try again.')
-      return false
+      console.warn('server login failed; continuing locally as', loginType)
     }
     onLogin(firstName)
     return true
@@ -148,29 +146,26 @@ export default function LoginScreen({ onLogin }) {
   }
 
   return (
-    <View style={{ flex: 1 }}>
-      <Image
-        source={require('../../assets/wallpaper.png')}
-        style={StyleSheet.absoluteFillObject}
-        resizeMode='cover'
-      />
-      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(15, 76, 100, 0.45)' }]} />
-
-      <SafeAreaView style={styles.safe}>
+    <View style={styles.root}>
+      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right', 'bottom']}>
         <View style={styles.logoSection}>
-          <LinearGradient
-            colors={['#c8956d', '#8b5a3c']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.logoMark}
-          >
+          <View style={styles.logoMark}>
             <Text style={styles.logoIcon}>✦</Text>
-          </LinearGradient>
+          </View>
           <Text style={styles.appName}>CLARITY</Text>
           <Text style={styles.tagline}>Your daily mental clarity coach</Text>
         </View>
 
         <View style={styles.buttons}>
+          <TouchableOpacity
+            onPress={handleGuestLogin}
+            style={styles.guestBtn}
+            activeOpacity={0.85}
+            disabled={loading}
+          >
+            <Text style={styles.guestBtnText}>{loading ? 'Starting…' : 'Continue as guest'}</Text>
+          </TouchableOpacity>
+
           <TouchableOpacity
             onPress={handleAppleLogin}
             style={styles.whitePillBtn}
@@ -193,26 +188,8 @@ export default function LoginScreen({ onLogin }) {
             </Text>
           </TouchableOpacity>
 
-          {isExpoGo ? (
-            <TouchableOpacity
-              onPress={handleGuestLogin}
-              style={[styles.whitePillBtn, { backgroundColor: 'rgba(255,255,255,0.9)' }]}
-              activeOpacity={0.85}
-              disabled={loading}
-            >
-              <Text style={styles.btnText}>Continue as guest</Text>
-            </TouchableOpacity>
-          ) : null}
-
           <Text style={styles.terms}>
-            By tapping Continue or logging into an existing Clarity{'\n'}
-            account, you agree to our <Text style={styles.link}>Terms</Text> and acknowledge that{'\n'}
-            you have read our <Text style={styles.link}>Privacy Policy</Text>, which explains how{'\n'}
-            to opt out of offers and promos.
-          </Text>
-
-          <Text style={styles.loginPrompt}>
-            Have an account? <Text style={styles.link}>Log In</Text>
+            Guest works offline. Apple and Google still try the server, then continue locally if it is unreachable.
           </Text>
         </View>
       </SafeAreaView>
@@ -221,6 +198,7 @@ export default function LoginScreen({ onLogin }) {
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#12121a' },
   safe: { flex: 1, paddingHorizontal: 28, justifyContent: 'space-between' },
   logoSection: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 40 },
   logoMark: {
@@ -230,10 +208,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 24,
-    shadowColor: '#8b5a3c',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
+    backgroundColor: '#7c3aed',
   },
   logoIcon: { fontSize: 38, color: '#fff' },
   appName: {
@@ -242,12 +217,18 @@ const styles = StyleSheet.create({
     letterSpacing: 8,
     color: '#fff',
     marginBottom: 10,
-    textShadowColor: 'rgba(0,0,0,0.3)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 4,
   },
   tagline: { fontSize: 15, color: 'rgba(255,255,255,0.9)', fontWeight: '500' },
   buttons: { paddingBottom: 30 },
+  guestBtn: {
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: '#a78bfa',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  guestBtnText: { fontSize: 17, fontWeight: '800', color: '#0a0a12' },
   whitePillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -262,19 +243,10 @@ const styles = StyleSheet.create({
   btnText: { fontSize: 16, fontWeight: '600', color: '#000' },
   terms: {
     fontSize: 12,
-    color: 'rgba(255,255,255,0.85)',
+    color: 'rgba(255,255,255,0.7)',
     textAlign: 'center',
     lineHeight: 18,
     marginTop: 16,
     marginBottom: 12,
-  },
-  link: {
-    textDecorationLine: 'underline',
-    fontWeight: '600',
-  },
-  loginPrompt: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.9)',
-    textAlign: 'center',
   },
 })

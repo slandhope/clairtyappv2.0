@@ -1,6 +1,5 @@
 import { Feather } from '@expo/vector-icons'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { GlassView, isGlassEffectAPIAvailable } from 'expo-glass-effect'
 import * as Haptics from 'expo-haptics'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useEffect, useRef, useState } from 'react'
@@ -18,16 +17,8 @@ const QUICK_PROMPTS = [
 ]
 
 function GlassBox({ children, style, borderRadius = 20 }) {
-  const glassAvailable = isGlassEffectAPIAvailable()
-  if(glassAvailable) {
-    return (
-      <GlassView style={[{ borderRadius, overflow: 'hidden' }, style]} glassEffectStyle='regular' colorScheme='system'>
-        {children}
-      </GlassView>
-    )
-  }
   return (
-    <View style={[{ borderRadius, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.15)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' }, style]}>
+    <View style={[{ borderRadius, overflow: 'hidden', backgroundColor: 'rgba(18,18,28,0.92)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' }, style]}>
       {children}
     </View>
   )
