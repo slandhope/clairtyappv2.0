@@ -2,7 +2,7 @@ import 'react-native-gesture-handler'
 import { Feather } from '@expo/vector-icons'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
-import { NavigationContainer } from '@react-navigation/native'
+import { DarkTheme, NavigationContainer, useIsFocused } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { registerRootComponent } from 'expo'
 import * as Haptics from 'expo-haptics'
@@ -14,6 +14,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 
 import { useClarityData } from './src/hooks/useClarityData'
+import { useFastingData } from './src/hooks/useFastingData'
 import { useFitnessData } from './src/hooks/useFitnessData'
 import { useProfile } from './src/hooks/useProfile'
 import { ThemeContext, useThemeProvider } from './src/hooks/useTheme'
@@ -22,6 +23,9 @@ import { useWallpaper } from './src/hooks/useWallpaper'
 import AnalyticsDetailScreen from './src/screens/AnalyticsDetailScreen'
 import AwardsListScreen from './src/screens/AwardsListScreen'
 import CoachScreen from './src/screens/CoachScreen'
+import FastingHistoryScreen from './src/screens/FastingHistoryScreen'
+import FastingProtocolScreen from './src/screens/FastingProtocolScreen'
+import FastingScreen from './src/screens/FastingScreen'
 import FitnessScreen from './src/screens/FitnessScreen'
 import HomeScreen from './src/screens/HomeScreen'
 import LoginScreen from './src/screens/LoginScreen'
@@ -34,9 +38,18 @@ import StatsScreen from './src/screens/StatsScreen'
 const Tab = createBottomTabNavigator()
 const Stack = createNativeStackNavigator()
 const RAILWAY_API = 'https://clarity-app-production-e136.up.railway.app'
+const NAV_THEME = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: 'transparent',
+    card: 'transparent',
+  },
+}
 
 const TABS = [
   { name: 'Home', icon: 'home' },
+  { name: 'Fast', icon: 'clock' },
   { name: 'Coach', icon: 'message-circle' },
   { name: 'Stats', icon: 'bar-chart-2' },
   { name: 'Premium', icon: 'star' },
@@ -90,7 +103,19 @@ function SolidTabBar({ state, navigation }) {
   )
 }
 
-function TabNavigator({ data, profile, wallpaper }) {
+function VisibleTab({ children }) {
+  const focused = useIsFocused()
+  return (
+    <View
+      style={{ flex: 1, display: focused ? 'flex' : 'none', backgroundColor: 'transparent' }}
+      pointerEvents={focused ? 'auto' : 'none'}
+    >
+      {children}
+    </View>
+  )
+}
+
+function TabNavigator({ data, profile, wallpaper, fasting }) {
   return (
     <Tab.Navigator
       tabBar={(props) => <SolidTabBar {...props} />}
@@ -98,18 +123,22 @@ function TabNavigator({ data, profile, wallpaper }) {
     >
       <Tab.Screen name='Home'>
         {({ navigation }) => (
-          <HomeScreen data={data} profile={profile} wallpaper={wallpaper} onSettingsPress={() => navigation.navigate('Settings')} />
+          <VisibleTab>
+            <HomeScreen data={data} profile={profile} wallpaper={wallpaper} onSettingsPress={() => navigation.navigate('Settings')} />
+          </VisibleTab>
         )}
       </Tab.Screen>
-      <Tab.Screen name='Coach'>{() => <CoachScreen data={data} />}</Tab.Screen>
-      <Tab.Screen name='Stats'>{({ navigation }) => <StatsScreen data={data} navigation={navigation} />}</Tab.Screen>
-      <Tab.Screen name='Premium'>{() => <PremiumScreen />}</Tab.Screen>
+      <Tab.Screen name='Fast'>{() => <VisibleTab><FastingScreen fasting={fasting} /></VisibleTab>}</Tab.Screen>
+      <Tab.Screen name='Coach'>{() => <VisibleTab><CoachScreen data={data} /></VisibleTab>}</Tab.Screen>
+      <Tab.Screen name='Stats'>{({ navigation }) => <VisibleTab><StatsScreen data={data} navigation={navigation} /></VisibleTab>}</Tab.Screen>
+      <Tab.Screen name='Premium'>{() => <VisibleTab><PremiumScreen /></VisibleTab>}</Tab.Screen>
     </Tab.Navigator>
   )
 }
 
 function App() {
   const data = useClarityData()
+  const fasting = useFastingData()
   const theme = useThemeProvider()
   const profile = useProfile()
   const wallpaper = useWallpaper()
@@ -214,10 +243,16 @@ function App() {
     <View style={{ flex: 1, backgroundColor: '#0a0a1a' }}>
       <Image source={wallpaperSource} style={StyleSheet.absoluteFillObject} resizeMode='cover' />
       <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.4)' }]} pointerEvents='none' />
-      <NavigationContainer>
+      <NavigationContainer theme={NAV_THEME}>
         <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent', flex: 1 } }}>
           <Stack.Screen name='Tabs'>
-            {() => <TabNavigator data={data} profile={profile} wallpaper={wallpaper} />}
+            {() => <TabNavigator data={data} profile={profile} wallpaper={wallpaper} fasting={fasting} />}
+          </Stack.Screen>
+          <Stack.Screen name='FastingHistory' options={{ gestureEnabled: true, animation: 'slide_from_right' }}>
+            {() => <FastingHistoryScreen fasting={fasting} />}
+          </Stack.Screen>
+          <Stack.Screen name='FastingProtocol' options={{ gestureEnabled: true, animation: 'slide_from_right' }}>
+            {() => <FastingProtocolScreen fasting={fasting} />}
           </Stack.Screen>
           <Stack.Screen name='AnalyticsDetail' options={{ gestureEnabled: true, animation: 'slide_from_bottom' }}>
             {(props) => <AnalyticsDetailScreen {...props} data={data} wallpaper={wallpaper} />}
@@ -259,7 +294,7 @@ const styles = StyleSheet.create({
     borderWidth: 0.5,
     borderColor: 'rgba(255,255,255,0.45)',
   },
-  ftabLabel: { fontSize: 10, letterSpacing: 0.2, zIndex: 1 },
+  ftabLabel: { fontSize: 9, letterSpacing: 0.2, zIndex: 1 },
 })
 
 registerRootComponent(App)
