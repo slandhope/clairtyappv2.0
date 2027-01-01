@@ -260,14 +260,14 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }
   const { currentWallpaper } = wallpaper || {}
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#0a0a1a' }}>
+    <View style={{ flex: 1, backgroundColor: '#12121a' }}>
       {currentWallpaper?.uri
-        ? <Image source={{ uri: currentWallpaper.uri }} style={StyleSheet.absoluteFillObject} resizeMode='cover' />
-        : <Image source={require('../../assets/wallpaper.png')} style={StyleSheet.absoluteFillObject} resizeMode='cover' />
+        ? <Image source={{ uri: currentWallpaper.uri }} style={[StyleSheet.absoluteFillObject, { zIndex: 0 }]} resizeMode='cover' />
+        : <Image source={require('../../assets/wallpaper.png')} style={[StyleSheet.absoluteFillObject, { zIndex: 0 }]} resizeMode='cover' />
       }
-      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.4)' }]} pointerEvents='none' />
+      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.4)', zIndex: 0 }]} pointerEvents='none' />
 
-      <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent' }} edges={['top']}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent', zIndex: 1 }} edges={['top']}>
 
         <View style={styles.header}>
           <View style={styles.logoRow}>

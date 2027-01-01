@@ -8,7 +8,7 @@ import { registerRootComponent } from 'expo'
 import * as Haptics from 'expo-haptics'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect, useState } from 'react'
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
@@ -194,13 +194,6 @@ function App() {
     )
   }
 
-  const { currentWallpaper } = wallpaper
-  const wallpaperSource = currentWallpaper?.isLocal
-    ? require('./assets/wallpaper.png')
-    : currentWallpaper?.uri
-      ? { uri: currentWallpaper.uri }
-      : require('./assets/wallpaper.png')
-
   const shell = (child) => (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#12121a' }}>
       <ThemeContext.Provider value={theme}>
@@ -230,11 +223,10 @@ function App() {
     )
   }
 
+  console.log('[Clarity] tabs shell mounted')
   return shell(
-    <View style={{ flex: 1, backgroundColor: '#0a0a1a' }}>
-      <Image source={wallpaperSource} style={StyleSheet.absoluteFillObject} resizeMode='cover' />
-      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.4)' }]} pointerEvents='none' />
-      <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: '#12121a' }}>
+      <View style={StyleSheet.absoluteFill}>
       <NavigationContainer theme={NAV_THEME}>
         <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#12121a', flex: 1 } }}>
           <Stack.Screen name='Tabs'>

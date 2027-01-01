@@ -130,7 +130,7 @@ export default function StatsScreen({ data, navigation }) {
   ];
 
   return (
-    <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)'}}>
+    <View style={{ flex: 1, backgroundColor: '#12121a' }}>
       <SafeAreaView style={styles.safe} edges={["top"]}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
 

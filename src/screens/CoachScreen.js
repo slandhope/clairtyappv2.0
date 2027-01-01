@@ -198,7 +198,7 @@ YOUR ROLE:
   }
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: '#12121a' }}>
       <SafeAreaView style={styles.safe} edges={['top']}>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
