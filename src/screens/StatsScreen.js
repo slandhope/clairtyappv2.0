@@ -46,8 +46,8 @@ const WellnessWave = ({ data, color, height = 120 }) => {
 };
 
 export default function StatsScreen({ data, navigation, wallpaper }) {
-  const { todayHabits, streak, history } = data || {}
-  const { steps, sleepHours } = useFitnessData(() => {}, todayHabits || [])
+  const { streak, history } = data || {}
+  const { steps, sleepHours } = useFitnessData()
   const [completedCount, setCompletedCount] = useState(0)
 
   useEffect(() => {

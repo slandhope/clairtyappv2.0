@@ -58,7 +58,7 @@ const isSleepHabit = (h) => {
 
 export default function AnalyticsDetailScreen({ navigation, data = {} }) {
   const { history = {}, streak = 0 } = data
-  const { steps = 0, sleepHours = 0, activeMinutes = 0 } = useFitnessData(() => {}, [])
+  const { steps = 0, sleepHours = 0, activeMinutes = 0 } = useFitnessData()
   const [insight, setInsight] = useState('Loading insight...')
   const [timeframe, setTimeframe] = useState(1)
 

@@ -101,9 +101,21 @@ export function useClarityData() {
       try {
         const name = await AsyncStorage.getItem('user-name') || 'User'
         const pushToken = await AsyncStorage.getItem('push-token')
+        let steps
+        let sleepHours
+        try {
+          const rawSteps = await AsyncStorage.getItem('clarity-steps-v1')
+          const savedSteps = rawSteps ? JSON.parse(rawSteps) : null
+          const now = new Date()
+          const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+          if (savedSteps?.date === localDate && Number(savedSteps.steps) > 0) {
+            steps = Number(savedSteps.steps)
+            sleepHours = Number(savedSteps.sleepHours) || undefined
+          }
+        } catch (_e) {}
         await apiCall('/api/sync', {
           method: 'POST',
-          body: JSON.stringify({ userId, name, history, seenMilestones, pushToken })
+          body: JSON.stringify({ userId, name, history, seenMilestones, pushToken, steps, sleepHours })
         })
         console.log('synced to server!')
       } catch(e) {

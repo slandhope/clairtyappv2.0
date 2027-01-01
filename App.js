@@ -37,7 +37,6 @@ import StatsScreen from './src/screens/StatsScreen'
 // CLAIRTYAPP_V2 — pre-Asuka Clarity, Expo SDK 58 / Expo Go safe
 const Tab = createBottomTabNavigator()
 const Stack = createNativeStackNavigator()
-const RAILWAY_API = 'https://clarity-app-production-e136.up.railway.app'
 const NAV_THEME = {
   ...DarkTheme,
   colors: {
@@ -128,36 +127,7 @@ function App() {
   const [showCoachProfile, setShowCoachProfile] = useState(false)
   const [bootReady, setBootReady] = useState(false)
 
-  const { steps } = useFitnessData(data.toggleHabit, data.todayHabits)
-
-  useEffect(() => {
-    const syncToRailway = async () => {
-      const userId = await AsyncStorage.getItem('user-id')
-      const token = await AsyncStorage.getItem('auth-token')
-      if (!userId || !token || !data.loaded) return
-      try {
-        await fetch(`${RAILWAY_API}/api/sync`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: 'Bearer ' + token,
-          },
-          body: JSON.stringify({
-            userId,
-            name: profile?.name || 'User',
-            history: data.history,
-            seenMilestones: data.seenMilestones,
-            steps,
-            sleepHours: 0,
-            pushToken: null,
-          }),
-        })
-      } catch (e) {
-        console.error('Sync error:', e.message)
-      }
-    }
-    if (data.loaded) syncToRailway()
-  }, [steps, data.todayHabits, data.loaded])
+  useFitnessData(data.toggleHabit, data.todayHabits)
 
   useEffect(() => {
     let cancelled = false

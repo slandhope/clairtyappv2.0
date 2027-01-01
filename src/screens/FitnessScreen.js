@@ -39,7 +39,7 @@ export default function FitnessScreen({ data }) {
   )
 
   const sources = Platform.OS === 'ios' ? IOS_SOURCES : ANDROID_SOURCES
-  const primarySource = Platform.OS === 'ios' ? 'Apple Health' : 'Google Fit'
+  const primarySource = Platform.OS === 'ios' ? 'iPhone steps' : 'phone steps'
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
@@ -59,9 +59,9 @@ export default function FitnessScreen({ data }) {
           <View style={[styles.statusCard, { backgroundColor: 'rgba(52,211,153,0.1)', borderColor: 'rgba(52,211,153,0.3)' }]}>
             <Text style={styles.statusIcon}>✅</Text>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.statusTitle, { color: '#34d399' }]}>Connected to Apple Health!</Text>
+              <Text style={[styles.statusTitle, { color: '#34d399' }]}>Steps are tracking</Text>
               <Text style={[styles.statusSub, { color: colors.textMuted }]}>
-                {steps > 0 ? `${steps.toLocaleString()} steps` : 'Loading steps...'} · {sleepHours > 0 ? `${sleepHours}hrs sleep` : 'No sleep data'} · {activeMinutes > 0 ? `${activeMinutes}min active` : 'No workout data'}
+                {`${(steps || 0).toLocaleString()} steps today`} · {sleepHours > 0 ? `${sleepHours}hrs sleep` : 'No sleep data'} · {activeMinutes > 0 ? `${activeMinutes}min active` : 'No workout data'}
               </Text>
               <TouchableOpacity onPress={fetchData} style={styles.refreshBtn}>
                 <Text style={styles.refreshText}>↻ Refresh data</Text>
@@ -74,7 +74,7 @@ export default function FitnessScreen({ data }) {
             <View style={{ flex: 1 }}>
               <Text style={[styles.infoTitle, { color: accent.primary }]}>Auto-track your habits</Text>
               <Text style={[styles.infoSub, { color: colors.textMuted }]}>
-                Connect your fitness app and Clarity will automatically check off habits based on your real activity data
+                Allow Motion & Fitness so today’s steps update on this phone. Apple Health sleep and workouts need a development build.
               </Text>
             </View>
           </View>
