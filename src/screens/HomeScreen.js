@@ -4,8 +4,8 @@ import { useFocusEffect } from '@react-navigation/native'
 import * as Haptics from 'expo-haptics'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Dimensions, FlatList, Image, Modal, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { Alert, Dimensions, FlatList, Image, ImageBackground, Modal, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Path } from 'react-native-svg'
 import AudioPlayer from '../components/AudioPlayer'
 import GlassCard from '../components/GlassCard'
@@ -126,6 +126,7 @@ function ContentCard({ item, accent, onPlay }) {
 export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }) {
   const { todayHabits, streak, toggleHabit, history } = data
   const { accent } = useTheme()
+  const insets = useSafeAreaInsets()
   const { steps = 0 } = useFitnessData(toggleHabit, todayHabits)
   const realDistance = (steps * 0.76) / 1000
 
@@ -258,16 +259,15 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }
   }
 
   const { currentWallpaper } = wallpaper || {}
+  const wallpaperSource = currentWallpaper?.uri
+    ? { uri: currentWallpaper.uri }
+    : require('../../assets/wallpaper.png')
+
+  console.log('[Clarity] Home content mounted')
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#12121a' }}>
-      {currentWallpaper?.uri
-        ? <Image source={{ uri: currentWallpaper.uri }} style={[StyleSheet.absoluteFillObject, { zIndex: 0 }]} resizeMode='cover' />
-        : <Image source={require('../../assets/wallpaper.png')} style={[StyleSheet.absoluteFillObject, { zIndex: 0 }]} resizeMode='cover' />
-      }
-      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.4)', zIndex: 0 }]} pointerEvents='none' />
-
-      <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent', zIndex: 1 }} edges={['top']}>
+    <ImageBackground source={wallpaperSource} style={{ flex: 1, backgroundColor: '#12121a' }} resizeMode='cover'>
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', paddingTop: insets.top }}>
 
         <View style={styles.header}>
           <View style={styles.logoRow}>
@@ -282,7 +282,7 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }
           <ProfileAvatar profile={profile} size={75} onPress={onSettingsPress} />
         </View>
 
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
 
           <View style={styles.greetingRow}>
             <Text style={styles.greeting}>{getGreeting()},</Text>
@@ -499,7 +499,7 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }
 
           <View style={{ height: 140 }} />
         </ScrollView>
-      </SafeAreaView>
+      </View>
 
       <Modal visible={showMood} transparent={true} animationType='slide'>
         <TouchableOpacity style={styles.modalOverlay} onPress={function () { setShowMood(false) }} activeOpacity={1}>
@@ -527,7 +527,7 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper }
       {playingAudio && <AudioPlayer item={playingAudio} onClose={function () { setPlayingAudio(null) }} />}
       {playingVideo && <VideoPlayer videoId={playingVideo} onClose={function () { setPlayingVideo(null) }} />}
 
-    </View>
+    </ImageBackground>
   )
 }
 
