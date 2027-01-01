@@ -147,6 +147,10 @@ export function useFastingData() {
     update({ goalHours })
   }, [update])
 
+  const setPlannedStart = useCallback((plannedStartHour, plannedStartMinute) => {
+    update({ plannedStartHour, plannedStartMinute })
+  }, [update])
+
   const setShowLonger = useCallback((showLonger) => {
     update({ showLonger })
   }, [update])
@@ -155,13 +159,14 @@ export function useFastingData() {
     update({ disclaimerDismissed: true })
   }, [update])
 
-  const startFast = useCallback((startedAt = Date.now(), source = 'start') => {
+  const startFast = useCallback((startedAt = Date.now(), source = 'start', goalHours) => {
     update((prev) => ({
       ...prev,
+      goalHours: goalHours || prev.goalHours,
       active: {
         id: makeId(),
         startedAt,
-        goalHours: prev.goalHours,
+        goalHours: goalHours || prev.goalHours,
         source,
       },
     }))
@@ -292,6 +297,7 @@ export function useFastingData() {
     exportPayload,
     persist,
     setGoalHours,
+    setPlannedStart,
     setShowLonger,
     dismissDisclaimer,
     startFast,

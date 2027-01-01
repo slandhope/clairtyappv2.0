@@ -117,8 +117,8 @@ function TabNavigator({ data, profile, wallpaper, fasting }) {
           </ErrorBoundary>
         )}
       </Tab.Screen>
-      <Tab.Screen name='Fast'>{() => <ErrorBoundary><FastingScreen fasting={fasting} /></ErrorBoundary>}</Tab.Screen>
-      <Tab.Screen name='Coach'>{() => <ErrorBoundary><CoachScreen data={data} /></ErrorBoundary>}</Tab.Screen>
+      <Tab.Screen name='Fast'>{() => <ErrorBoundary><FastingScreen fasting={fasting} data={data} /></ErrorBoundary>}</Tab.Screen>
+      <Tab.Screen name='Coach'>{() => <ErrorBoundary><CoachScreen data={data} fasting={fasting} /></ErrorBoundary>}</Tab.Screen>
       <Tab.Screen name='Stats'>{({ navigation }) => <ErrorBoundary><StatsScreen data={data} navigation={navigation} /></ErrorBoundary>}</Tab.Screen>
       <Tab.Screen name='Premium'>{() => <ErrorBoundary><PremiumScreen /></ErrorBoundary>}</Tab.Screen>
     </Tab.Navigator>

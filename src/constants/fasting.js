@@ -337,6 +337,8 @@ export function defaultFastingState() {
     goalHours: DEFAULT_GOAL_HOURS,
     showLonger: false,
     disclaimerDismissed: false,
+    plannedStartHour: null,
+    plannedStartMinute: null,
     active: null,
     history: [],
     protocol: defaultProtocolState(),

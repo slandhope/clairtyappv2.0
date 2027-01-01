@@ -1,13 +1,30 @@
 import { Feather } from '@expo/vector-icons'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import * as Haptics from 'expo-haptics'
 import { LinearGradient } from 'expo-linear-gradient'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { API_URL, HABITS, calcScore } from '../constants'
+import {
+  EXTENDED_DISCLAIMER,
+  LENGTH_HINTS,
+  LONGER_LENGTHS,
+  MEDICAL_DISCLAIMER,
+  STANDARD_LENGTHS,
+  coachingForElapsed,
+  formatHoursLabel,
+  formatTime,
+} from '../constants/fasting'
 import { useTheme } from '../hooks/useTheme'
 import { apiCall } from '../utils/api'
+import {
+  fastingCoachContext,
+  localCoachReply,
+  recommendFastPlan,
+  takeCoachIntent,
+} from '../utils/fastingCoach'
 
 
 const QUICK_PROMPTS = [
@@ -15,6 +32,39 @@ const QUICK_PROMPTS = [
   "I'm feeling foggy — what should I do?",
   'Explain the science behind my streak',
 ]
+
+function Stepper({ label, value, onChange, min, max }) {
+  return (
+    <View style={styles.stepper}>
+      <Text style={styles.stepperLabel}>{label}</Text>
+      <View style={styles.stepperRow}>
+        <TouchableOpacity style={styles.stepBtn} onPress={() => onChange(Math.max(min, value - 1))}>
+          <Text style={styles.stepBtnText}>−</Text>
+        </TouchableOpacity>
+        <Text style={styles.stepValue}>{String(value).padStart(2, '0')}</Text>
+        <TouchableOpacity style={styles.stepBtn} onPress={() => onChange(Math.min(max, value + 1))}>
+          <Text style={styles.stepBtnText}>+</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  )
+}
+
+async function chatWithTimeout(body, ms = 8000) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), ms)
+  try {
+    const res = await apiCall('/api/chat', {
+      method: 'POST',
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    })
+    if (!res.ok) throw new Error(`chat ${res.status}`)
+    return res.json()
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 function GlassBox({ children, style, borderRadius = 20 }) {
   return (
@@ -24,25 +74,101 @@ function GlassBox({ children, style, borderRadius = 20 }) {
   )
 }
 
-export default function CoachScreen({ data }) {
+export default function CoachScreen({ data, fasting }) {
   const { accent } = useTheme()
   const insets = useSafeAreaInsets()
+  const navigation = useNavigation()
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [generatingInsight, setGeneratingInsight] = useState(false)
   const [generatingGoals, setGeneratingGoals] = useState(false)
   const [isKeyboardVisible, setKeyboardVisible] = useState(false)
+  const [now, setNow] = useState(() => Date.now())
+  const [showPlan, setShowPlan] = useState(true)
+  const [customizing, setCustomizing] = useState(false)
+  const [customHours, setCustomHours] = useState(() => recommendFastPlan({ fasting, data }).hours)
+  const [startMode, setStartMode] = useState('later')
+  const [planHour, setPlanHour] = useState(() => new Date().getHours())
+  const [planMinute, setPlanMinute] = useState(() => new Date().getMinutes())
+  const [aiWhy, setAiWhy] = useState('')
+  const [planSource, setPlanSource] = useState('local')
+  const [showLonger, setShowLonger] = useState(false)
   const scrollRef = useRef(null)
+  const localPlan = useMemo(() => recommendFastPlan({ fasting, data }), [fasting, data])
+  const fastingRef = useRef(fasting)
+  const planRef = useRef(localPlan)
+  fastingRef.current = fasting
+  planRef.current = localPlan
+  const active = fasting?.active
+  const elapsedMs = active ? Math.max(0, now - active.startedAt) : 0
+  const live = active ? coachingForElapsed(elapsedMs, active.goalHours) : null
 
   useEffect(() => {
     const showSubscription = Keyboard.addListener('keyboardWillShow', () => setKeyboardVisible(true))
     const hideSubscription = Keyboard.addListener('keyboardWillHide', () => setKeyboardVisible(false))
+    const tick = setInterval(() => setNow(Date.now()), 30000)
     return () => {
       showSubscription.remove()
       hideSubscription.remove()
+      clearInterval(tick)
     }
   }, [])
+
+  const enrichPlanFromCoach = useCallback(async () => {
+    setAiWhy('')
+    setPlanSource('local')
+    const currentPlan = planRef.current
+    try {
+      const userId = await AsyncStorage.getItem('user-id')
+      const json = await chatWithTimeout({
+        system: `${fastingCoachContext({ fasting: fastingRef.current, data })}\n\nWhen asked for a fasting plan, stay between 12 and 18 hours unless the user already chose longer. Explain why in plain language. Do not give medical advice.`,
+        messages: [{
+          role: 'user',
+          content: `Recommend a starting fast length. Local rules currently suggest ${currentPlan.hours} hours because: ${currentPlan.why} Reply in 2-4 sentences.`,
+        }],
+        userId,
+      })
+      const reply = json.content?.[0]?.text
+      if (reply) {
+        setAiWhy(reply)
+        setPlanSource('coach')
+      }
+    } catch (e) {
+      setPlanSource('local')
+    }
+  }, [data])
+
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false
+      ;(async () => {
+        const intent = await takeCoachIntent()
+        if (cancelled) return
+        const currentFasting = fastingRef.current
+        if (!intent) return
+        if (Number.isFinite(currentFasting?.plannedStartHour)) setPlanHour(currentFasting.plannedStartHour)
+        if (Number.isFinite(currentFasting?.plannedStartMinute)) setPlanMinute(currentFasting.plannedStartMinute)
+        setCustomHours(planRef.current.hours)
+        setShowPlan(true)
+        setCustomizing(false)
+        if (intent === 'fast-plan' && !currentFasting?.active) {
+          await enrichPlanFromCoach()
+        }
+        if (intent === 'fast-guidance' && currentFasting?.active) {
+          const hourCopy = coachingForElapsed(Date.now() - currentFasting.active.startedAt, currentFasting.active.goalHours)
+          setMessages((prev) => {
+            if (prev.some((msg) => msg.role === 'assistant' && msg.content.startsWith('This hour:'))) return prev
+            return [...prev, {
+              role: 'assistant',
+              content: `This hour: ${hourCopy.stageTitle}. ${hourCopy.stageBody} ${MEDICAL_DISCLAIMER}`,
+            }]
+          })
+        }
+      })()
+      return () => { cancelled = true }
+    }, [enrichPlanFromCoach])
+  )
 
   const TAB_BAR_HEIGHT = 65 + insets.bottom
 
@@ -101,12 +227,15 @@ ${Object.entries(habitFrequency).map(([h, c]) => '- ' + h + ': ' + c + '/7 days'
 WEAK HABITS (needs improvement): ${weakHabits.join(', ') || 'none'}
 STRONG HABITS (keep it up): ${strongHabits.join(', ') || 'still building'}
 
+${fastingCoachContext({ fasting, data })}
+
 YOUR ROLE:
 1. Give personalized advice based on THEIR actual data above
 2. When asked to generate goals, return ONLY raw JSON, no markdown, no backticks, no explanation. Use ONLY these exact habitIds: sleep, exercise, hydration, meditation, nutrition, breathwork, screens. Example:
 {"goals":[{"habitId":"exercise","target":"30 min movement","tip":"Daily movement boosts energy"},{"habitId":"hydration","target":"2.5L water","tip":"Stay hydrated for focus"}],"newHabit":{"id":"gratitude","label":"5 min gratitude","emoji":"🙏","tip":"Gratitude increases positivity by 15%"}}
 3. Proactively notice patterns
-4. Be science-grounded, never preachy, max 150 words unless generating goals`
+4. Be science-grounded, never preachy, max 150 words unless generating goals
+5. Fasting guidance is general wellness information, never medical advice. Default fast recommendations stay between 12 and 18 hours unless the user explicitly chooses longer.`
   }
 
   const sendMessage = async (text) => {
@@ -121,22 +250,17 @@ YOUR ROLE:
 
     try {
       const userId = await AsyncStorage.getItem('user-id')
-      // ADD THESE TWO LINES HERE:
-    console.log("Coach is using ID:", userId);
-    console.log("Fetching from:", API_URL + '/api/chat');
-      const res = await apiCall('/api/chat', {
-        method: 'POST',
-        body: JSON.stringify({
-          system: buildSystemPrompt(),
-          messages: newMessages.slice(-6),
-          userId: userId
-        })
+      console.log("Coach is using ID:", userId);
+      console.log("Fetching from:", API_URL + '/api/chat');
+      const json = await chatWithTimeout({
+        system: buildSystemPrompt(),
+        messages: newMessages.slice(-6),
+        userId: userId
       })
-      const json = await res.json()
-      const reply = json.content?.[0]?.text || "I'm here to help with your mental clarity journey!"
+      const reply = json.content?.[0]?.text || localCoachReply(msg, { fasting, data })
       setMessages(prev => [...prev, { role: 'assistant', content: reply }])
     } catch(e) {
-      setMessages(prev => [...prev, { role: 'assistant', content: "Sorry, I'm having trouble connecting. Try again!" }])
+      setMessages(prev => [...prev, { role: 'assistant', content: localCoachReply(msg, { fasting, data }) }])
     }
     setLoading(false)
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100)
@@ -157,15 +281,10 @@ YOUR ROLE:
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100)
 
     try {
-      const res = await apiCall('/api/chat', {
-        method: 'POST',
-       
-        body: JSON.stringify({
-          system: buildSystemPrompt(),
-          messages: newMessages.slice(-6)
-        })
+      const json = await chatWithTimeout({
+        system: buildSystemPrompt(),
+        messages: newMessages.slice(-6)
       })
-      const json = await res.json()
       console.log('chat response:', JSON.stringify(json))
       const reply = json.content?.[0]?.text || ''
 
@@ -196,6 +315,35 @@ YOUR ROLE:
     setGeneratingGoals(false)
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100)
   }
+
+  const plannedStart = useMemo(() => {
+    const d = new Date(now)
+    d.setHours(planHour, planMinute, 0, 0)
+    if (d.getTime() < now - 60 * 1000) d.setDate(d.getDate() + 1)
+    return d.getTime()
+  }, [now, planHour, planMinute])
+
+  const applyPlan = async (hours, { startNow = false } = {}) => {
+    if (!fasting?.setGoalHours) return
+    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+    const chosen = Number(hours) || localPlan.hours
+    if (chosen > 18) fasting.setShowLonger(true)
+    fasting.setGoalHours(chosen)
+    fasting.setPlannedStart(planHour, planMinute)
+    if (startNow && !fasting.active) {
+      fasting.startFast(Date.now(), 'coach', chosen)
+    }
+    setCustomizing(false)
+    navigation.navigate('Fast')
+  }
+
+  const prompts = active
+    ? [`What should I do in hour ${live.hourNow}?`, 'I feel hungry — what should I do?', ...QUICK_PROMPTS.slice(0, 1)]
+    : ['Help me plan today’s fast', ...QUICK_PROMPTS]
+
+  const customizeLengths = (showLonger || fasting?.showLonger)
+    ? STANDARD_LENGTHS.concat(LONGER_LENGTHS)
+    : STANDARD_LENGTHS
 
   return (
     <View style={{ flex: 1, backgroundColor: '#12121a' }}>
@@ -242,6 +390,98 @@ YOUR ROLE:
               </View>
             </View>
 
+            {showPlan && (
+              <View style={styles.insightWrap}>
+                <GlassBox style={styles.planCard} borderRadius={16}>
+                  {active && live ? (
+                    <>
+                      <Text style={styles.insightLabel}>FASTING NOW · HOUR {live.hourNow}</Text>
+                      <Text style={styles.planTitle}>{live.stageTitle}</Text>
+                      <Text style={styles.planBody}>{live.stageBody}</Text>
+                      <Text style={styles.planMuted}>
+                        {live.goalReached
+                          ? `Your ${active.goalHours}h goal is reached. End when you feel ready.`
+                          : `${formatHoursLabel(live.remainingHours)} left to your ${active.goalHours}h goal.`}
+                      </Text>
+                      <Text style={styles.planMuted}>Sip water, keep movement easy if energy dips, and stop if you feel faint, confused, or unwell.</Text>
+                      <TouchableOpacity onPress={() => sendMessage(`What should I do in hour ${live.hourNow} of my fast?`)} style={styles.planBtn}>
+                        <Text style={styles.insightCta}>Ask Coach about this hour →</Text>
+                      </TouchableOpacity>
+                    </>
+                  ) : (
+                    <>
+                      <Text style={styles.insightLabel}>FASTING PLAN</Text>
+                      <Text style={styles.planTitle}>{localPlan.summary}</Text>
+                      <Text style={styles.planBody}>{aiWhy || localPlan.why}</Text>
+                      <Text style={styles.planMuted}>
+                        {planSource === 'coach'
+                          ? 'Coach added this note from your habits and fasting history. The starting length stays in the 12–18 hour range unless you customize longer.'
+                          : 'This plan used on-device rules because Coach could not reach the server. You can still accept or customize it.'}
+                      </Text>
+                      <Text style={styles.planMuted}>{localPlan.startHint} If you start at {formatTime(plannedStart)}, a {customizing ? customHours : localPlan.hours}h fast ends around {formatTime(plannedStart + (customizing ? customHours : localPlan.hours) * 36e5)}.</Text>
+                      {!customizing ? (
+                        <View style={styles.planActions}>
+                          <TouchableOpacity style={[styles.planPrimary, { backgroundColor: accent.primary }]} onPress={() => applyPlan(localPlan.hours, { startNow: startMode === 'now' })}>
+                            <Text style={styles.planPrimaryText}>Accept {localPlan.hours}h</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity style={styles.planSecondary} onPress={() => { setCustomizing(true); setCustomHours(localPlan.hours) }}>
+                            <Text style={styles.planSecondaryText}>Customize length or start</Text>
+                          </TouchableOpacity>
+                        </View>
+                      ) : (
+                        <View style={{ marginTop: 10 }}>
+                          <Text style={styles.planMuted}>Choose a length. Coach will not auto-pick anything over 18 hours.</Text>
+                          <View style={styles.chipWrap}>
+                            {customizeLengths.map((hours) => (
+                              <TouchableOpacity
+                                key={hours}
+                                onPress={() => setCustomHours(hours)}
+                                style={[styles.chip, customHours === hours && { borderColor: accent.light, backgroundColor: 'rgba(255,255,255,0.12)' }]}
+                              >
+                                <Text style={styles.chipText}>{hours}h</Text>
+                                <Text style={styles.chipHint}>{LENGTH_HINTS[hours]}</Text>
+                              </TouchableOpacity>
+                            ))}
+                          </View>
+                          {customHours > 18 && (
+                            <Text style={styles.planMuted}>{customHours > 24 ? EXTENDED_DISCLAIMER : 'You chose a longer daily window. Stay hydrated and end early if you feel unwell.'}</Text>
+                          )}
+                          {!(showLonger || fasting?.showLonger) && (
+                            <TouchableOpacity onPress={() => setShowLonger(true)}>
+                              <Text style={[styles.planLink, { color: accent.light }]}>Choose a longer fast</Text>
+                            </TouchableOpacity>
+                          )}
+                          <View style={styles.planActions}>
+                            <TouchableOpacity style={[styles.modeBtn, startMode === 'now' && styles.modeBtnOn]} onPress={() => setStartMode('now')}>
+                              <Text style={styles.chipText}>Start now</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={[styles.modeBtn, startMode === 'later' && styles.modeBtnOn]} onPress={() => setStartMode('later')}>
+                              <Text style={styles.chipText}>Set a start time</Text>
+                            </TouchableOpacity>
+                          </View>
+                          {startMode === 'later' && (
+                            <View style={styles.planRow}>
+                              <Stepper label='Hour' value={planHour} onChange={setPlanHour} min={0} max={23} />
+                              <Stepper label='Min' value={planMinute} onChange={setPlanMinute} min={0} max={59} />
+                            </View>
+                          )}
+                          <TouchableOpacity style={[styles.planPrimary, { backgroundColor: accent.primary, marginTop: 10 }]} onPress={() => applyPlan(customHours, { startNow: startMode === 'now' })}>
+                            <Text style={styles.planPrimaryText}>
+                              {startMode === 'now' ? `Start ${customHours}h fast` : `Save ${customHours}h plan`}
+                            </Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity onPress={() => setCustomizing(false)} style={{ marginTop: 8 }}>
+                            <Text style={styles.planMuted}>Back to recommendation</Text>
+                          </TouchableOpacity>
+                        </View>
+                      )}
+                    </>
+                  )}
+                  <Text style={[styles.planMuted, { marginTop: 10 }]}>{MEDICAL_DISCLAIMER}</Text>
+                </GlassBox>
+              </View>
+            )}
+
             {/* action cards */}
             <View style={styles.insightWrap}>
               <GlassBox style={styles.insightCard} borderRadius={16}>
@@ -270,7 +510,7 @@ YOUR ROLE:
               <View style={styles.emptyState}>
                 <Text style={styles.emptyText}>Ask me anything about your mental clarity.</Text>
                 <View style={styles.quickPrompts}>
-                  {QUICK_PROMPTS.map((p, i) => (
+                  {prompts.map((p, i) => (
                     <TouchableOpacity key={i} onPress={() => sendMessage(p)} activeOpacity={0.8}>
                       <GlassBox style={styles.promptPill} borderRadius={30}>
                         <Text style={styles.promptText}>{p}</Text>
@@ -359,6 +599,30 @@ const styles = StyleSheet.create({
   insightWrap: { paddingHorizontal: 20, marginBottom: 16 },
   insightCard: {},
   insightInner: { padding: 16 },
+  planCard: { padding: 16 },
+  planTitle: { fontSize: 18, fontWeight: '700', color: '#fff', marginBottom: 8 },
+  planBody: { fontSize: 14, color: 'rgba(255,255,255,0.88)', lineHeight: 21, marginBottom: 8 },
+  planMuted: { fontSize: 12, color: 'rgba(255,255,255,0.6)', lineHeight: 18, marginBottom: 6 },
+  planLink: { fontSize: 13, fontWeight: '700', marginVertical: 8 },
+  planActions: { gap: 8, marginTop: 8 },
+  planPrimary: { borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
+  planPrimaryText: { color: '#fff', fontWeight: '700' },
+  planSecondary: { borderRadius: 14, paddingVertical: 12, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
+  planSecondaryText: { color: '#fff', fontWeight: '600' },
+  planBtn: { marginTop: 8 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  chip: { borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', paddingVertical: 8, paddingHorizontal: 10, minWidth: 72 },
+  chipText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  chipHint: { color: 'rgba(255,255,255,0.5)', fontSize: 10, marginTop: 2 },
+  modeBtn: { borderRadius: 14, paddingVertical: 10, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
+  modeBtnOn: { backgroundColor: 'rgba(255,255,255,0.12)', borderColor: 'rgba(255,255,255,0.4)' },
+  planRow: { flexDirection: 'row', gap: 12, marginTop: 10 },
+  stepper: { flex: 1 },
+  stepperLabel: { color: 'rgba(255,255,255,0.5)', fontSize: 11, marginBottom: 6 },
+  stepperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 12, padding: 6 },
+  stepBtn: { width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
+  stepBtnText: { color: '#fff', fontSize: 18 },
+  stepValue: { color: '#fff', fontSize: 18, fontWeight: '600' },
   insightLabel: { fontSize: 11, letterSpacing: 1.5, color: 'rgba(255,255,255,0.6)', marginBottom: 6 },
   insightCta: { fontSize: 16, fontWeight: '600', color: '#fff' },
   messagesContent: { paddingHorizontal: 20, paddingBottom: 20 },

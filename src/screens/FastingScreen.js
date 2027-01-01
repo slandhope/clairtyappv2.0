@@ -1,8 +1,8 @@
 import { Feather } from '@expo/vector-icons'
-import { useNavigation } from '@react-navigation/native'
+import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import * as Haptics from 'expo-haptics'
 import { LinearGradient } from 'expo-linear-gradient'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Modal,
   ScrollView,
@@ -29,6 +29,7 @@ import {
   hourByHourLines,
 } from '../constants/fasting'
 import { useTheme } from '../hooks/useTheme'
+import { recommendFastPlan, setCoachIntent } from '../utils/fastingCoach'
 
 function Stepper({ label, value, onChange, min, max }) {
   return (
@@ -47,7 +48,7 @@ function Stepper({ label, value, onChange, min, max }) {
   )
 }
 
-export default function FastingScreen({ fasting }) {
+export default function FastingScreen({ fasting, data }) {
   const navigation = useNavigation()
   const { accent } = useTheme()
   const [now, setNow] = useState(() => Date.now())
@@ -55,8 +56,12 @@ export default function FastingScreen({ fasting }) {
   const [showAlready, setShowAlready] = useState(false)
   const [hoursAgo, setHoursAgo] = useState(2)
   const [minsAgo, setMinsAgo] = useState(0)
-  const [planHour, setPlanHour] = useState(() => new Date().getHours())
-  const [planMinute, setPlanMinute] = useState(() => new Date().getMinutes())
+  const [planHour, setPlanHour] = useState(() => (
+    Number.isFinite(fasting.plannedStartHour) ? fasting.plannedStartHour : new Date().getHours()
+  ))
+  const [planMinute, setPlanMinute] = useState(() => (
+    Number.isFinite(fasting.plannedStartMinute) ? fasting.plannedStartMinute : new Date().getMinutes()
+  ))
   const [showHours, setShowHours] = useState(false)
   const [showEnd, setShowEnd] = useState(false)
   const [pendingHours, setPendingHours] = useState(null)
@@ -65,6 +70,13 @@ export default function FastingScreen({ fasting }) {
     const id = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(id)
   }, [])
+
+  useFocusEffect(
+    useCallback(() => {
+      if (Number.isFinite(fasting.plannedStartHour)) setPlanHour(fasting.plannedStartHour)
+      if (Number.isFinite(fasting.plannedStartMinute)) setPlanMinute(fasting.plannedStartMinute)
+    }, [fasting.plannedStartHour, fasting.plannedStartMinute])
+  )
 
   const active = fasting.active
   const elapsedMs = active ? Math.max(0, now - active.startedAt) : 0
@@ -80,6 +92,13 @@ export default function FastingScreen({ fasting }) {
 
   const lengths = fasting.showLonger ? ALL_LENGTHS : STANDARD_LENGTHS
   const hoursList = hourByHourLines(goalHours, elapsedMs)
+  const localPlan = recommendFastPlan({ fasting, data })
+
+  const askCoach = async (intent = 'fast-plan') => {
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+    await setCoachIntent(intent)
+    navigation.navigate('Coach')
+  }
 
   const pickLength = async (hours) => {
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
@@ -140,6 +159,31 @@ export default function FastingScreen({ fasting }) {
             </GlassCard>
           )}
 
+          <GlassCard>
+            <Text style={styles.cardTitle}>{active ? 'Coach during this fast' : 'Ask Coach for a plan'}</Text>
+            <Text style={styles.body}>
+              {active
+                ? `Hour ${coach.hourNow}: ${coach.stageTitle}. ${coach.stageBody}`
+                : `${localPlan.summary} ${localPlan.why}`}
+            </Text>
+            <Text style={styles.muted}>
+              {active
+                ? 'Open Coach for what this hour means, what to do, and questions. Guidance stays available offline.'
+                : 'Coach picks a starting window from your habits, streak, and recent fasts. You can accept it or customize length and start time.'}
+            </Text>
+            <TouchableOpacity
+              style={{ marginTop: 12 }}
+              onPress={() => askCoach(active ? 'fast-guidance' : 'fast-plan')}
+              activeOpacity={0.85}
+            >
+              <LinearGradient colors={accent.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.startBtn}>
+                <Feather name='message-circle' size={16} color='#fff' />
+                <Text style={styles.startBtnText}>{active ? 'Ask Coach what to do' : 'Ask Coach for a plan'}</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+            <Text style={[styles.muted, { marginTop: 10 }]}>{MEDICAL_DISCLAIMER}</Text>
+          </GlassCard>
+
           <View style={styles.ringWrap}>
             <FastRing
               progress={active ? progress : 0}
@@ -192,8 +236,26 @@ export default function FastingScreen({ fasting }) {
             </Text>
             {!active && (
               <View style={styles.planRow}>
-                <Stepper label='Hour' value={planHour} onChange={setPlanHour} min={0} max={23} />
-                <Stepper label='Min' value={planMinute} onChange={setPlanMinute} min={0} max={59} />
+                <Stepper
+                  label='Hour'
+                  value={planHour}
+                  onChange={(hour) => {
+                    setPlanHour(hour)
+                    fasting.setPlannedStart(hour, planMinute)
+                  }}
+                  min={0}
+                  max={23}
+                />
+                <Stepper
+                  label='Min'
+                  value={planMinute}
+                  onChange={(minute) => {
+                    setPlanMinute(minute)
+                    fasting.setPlannedStart(planHour, minute)
+                  }}
+                  min={0}
+                  max={59}
+                />
               </View>
             )}
             {lengths.map((hours) => {
@@ -226,6 +288,9 @@ export default function FastingScreen({ fasting }) {
               <Text style={styles.cardTitle}>Hour {coach.hourNow}</Text>
               <Text style={styles.stageName}>{coach.stageTitle}</Text>
               <Text style={styles.body}>{coach.stageBody}</Text>
+              <TouchableOpacity onPress={() => askCoach('fast-guidance')} style={{ marginBottom: 8 }}>
+                <Text style={[styles.link, { color: accent.light }]}>Open Coach for this hour</Text>
+              </TouchableOpacity>
               <Text style={styles.muted}>
                 {coach.goalReached
                   ? 'Goal reached. End when you are ready, or keep going if you planned a longer fast.'
