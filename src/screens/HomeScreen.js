@@ -12,7 +12,7 @@ import GlassCard from '../components/GlassCard'
 import WallpaperScreen from '../components/WallpaperScreen'
 import ProfileAvatar from '../components/ProfileAvatar'
 import VideoPlayer from '../components/VideoPlayer'
-import { calcScore } from '../constants'
+import { calcScore, localDayKey } from '../constants'
 import { useFitnessData } from '../hooks/useFitnessData'
 import { useTheme } from '../hooks/useTheme'
 import { apiCall } from '../utils/api'
@@ -22,20 +22,19 @@ import { coachNextDayNudge, evaluateDailyCompletion } from '../utils/dailyComple
 import { ensureTodayLifestylePlan, loadLifestyleGoal } from '../utils/goalCoach'
 
 const { width } = Dimensions.get('window')
-const RAILWAY_URL = 'https://clarity-app-production-e136.up.railway.app'
 
 const MEDITATIONS = [
-  { id: '1', title: '5 Min Morning', sub: 'Guided Meditation', type: 'audio', isPro: false, image: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400', audio: RAILWAY_URL + '/audio/relax-beat.mp3' },
-  { id: '2', title: 'Box Breathing', sub: '4-7-8 Technique', type: 'audio', isPro: false, image: 'https://images.unsplash.com/photo-1518241353330-0f7941c2d9b5?w=400', audio: RAILWAY_URL + '/audio/forest-walk.mp3' },
-  { id: '3', title: 'Spirit in the Wood', sub: 'Deep Meditation', type: 'audio', isPro: true, image: 'https://images.unsplash.com/photo-1448375240586-882707db888b?w=400', audio: RAILWAY_URL + '/audio/spirit-in-the-wood.mp3' },
-  { id: '4', title: 'Valley Sunset', sub: 'Sleep Meditation', type: 'audio', isPro: true, image: 'https://images.unsplash.com/photo-1531353826977-0941b4779a1c?w=400', audio: RAILWAY_URL + '/audio/valley-sunset.mp3' },
+  { id: '1', title: '5 Min Morning', sub: 'Guided Meditation', type: 'audio', isPro: false, image: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400', audio: require('../../assets/audio/calm-morning.wav') },
+  { id: '2', title: 'Box Breathing', sub: '4-7-8 Technique', type: 'audio', isPro: false, image: 'https://images.unsplash.com/photo-1518241353330-0f7941c2d9b5?w=400', audio: require('../../assets/audio/breath.wav') },
+  { id: '3', title: 'Spirit in the Wood', sub: 'Deep Meditation', type: 'audio', isPro: true, image: 'https://images.unsplash.com/photo-1448375240586-882707db888b?w=400', audio: require('../../assets/audio/deep-calm.wav') },
+  { id: '4', title: 'Valley Sunset', sub: 'Sleep Meditation', type: 'audio', isPro: true, image: 'https://images.unsplash.com/photo-1531353826977-0941b4779a1c?w=400', audio: require('../../assets/audio/sleep-tone.wav') },
 ]
 
 const FOCUS_MUSIC = [
-  { id: '5', title: 'Lofi Beats', sub: 'Study & Relax', type: 'audio', isPro: false, image: 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=400', audio: RAILWAY_URL + '/audio/relax-beat.mp3' },
-  { id: '6', title: 'Rain Sounds', sub: 'Sleep & Focus', type: 'audio', isPro: false, image: 'https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?w=400', audio: RAILWAY_URL + '/audio/forest-walk.mp3' },
-  { id: '7', title: 'Forest Walk', sub: 'Nature & Calm', type: 'audio', isPro: true, image: 'https://images.unsplash.com/photo-1528715471579-d1bcf0ba5e83?w=400', audio: RAILWAY_URL + '/audio/forest-walk.mp3' },
-  { id: '8', title: 'Relax Beat', sub: 'Deep Focus', type: 'audio', isPro: true, image: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=400', audio: RAILWAY_URL + '/audio/relax-beat.mp3' },
+  { id: '5', title: 'Lofi Beats', sub: 'Study & Relax', type: 'audio', isPro: false, image: 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=400', audio: require('../../assets/audio/soft-beat.wav') },
+  { id: '6', title: 'Rain Sounds', sub: 'Sleep & Focus', type: 'audio', isPro: false, image: 'https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?w=400', audio: require('../../assets/audio/rain.wav') },
+  { id: '7', title: 'Forest Walk', sub: 'Nature & Calm', type: 'audio', isPro: true, image: 'https://images.unsplash.com/photo-1528715471579-d1bcf0ba5e83?w=400', audio: require('../../assets/audio/forest.wav') },
+  { id: '8', title: 'Relax Beat', sub: 'Deep Focus', type: 'audio', isPro: true, image: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=400', audio: require('../../assets/audio/focus-tone.wav') },
 ]
 
 const PODCASTS = [
@@ -229,7 +228,7 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
   const sparkData = Array.from({ length: 7 }, function (_, i) {
     const d = new Date()
     d.setDate(d.getDate() - (6 - i))
-    const key = d.toISOString().split('T')[0]
+    const key = localDayKey(d)
     return calcScore(history[key] || [])
   })
   const avg7 = Math.round(sparkData.reduce(function (a, b) { return a + b }, 0) / 7)

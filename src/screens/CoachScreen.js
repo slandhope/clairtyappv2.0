@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
-import { API_URL, HABITS, calcScore } from '../constants'
+import { API_URL, HABITS, calcScore, localDayKey } from '../constants'
 import {
   EXTENDED_DISCLAIMER,
   LENGTH_HINTS,
@@ -222,7 +222,7 @@ export default function CoachScreen({ data, fasting, wallpaper }) {
     const last7 = Array.from({ length: 7 }, (_, i) => {
       const d = new Date()
       d.setDate(d.getDate() - i)
-      const key = d.toISOString().split('T')[0]
+      const key = localDayKey(d)
       const habits = history[key] || []
       return { date: key, habits, score: calcScore(habits) }
     })
@@ -404,7 +404,7 @@ YOUR ROLE:
       if (!reply) throw new Error('empty claude reply')
       setMessages(prev => [...prev, { role: 'assistant', content: reply }])
     } catch(e) {
-      setMessages(prev => [...prev, { role: 'assistant', content: localCoachReply(msg, { fasting, data }) }])
+      setMessages(prev => [...prev, { role: 'assistant', content: `${CLAUDE_UNREACHABLE} ${localCoachReply(msg, { fasting, data })}` }])
     }
     setLoading(false)
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100)

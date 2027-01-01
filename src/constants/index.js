@@ -16,7 +16,13 @@ export const COLORS = {
 };
 
 export const MILESTONES = [3, 7, 14, 30, 50, 100];
-export const todayKey = () => new Date().toISOString().split("T")[0];
+export const localDayKey = (date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+export const todayKey = () => localDayKey();
 
 export const calcScore = (checkedIds) => {
   const total = HABITS.reduce((s, h) => s + h.pts, 0);
@@ -28,7 +34,7 @@ export const calcStreak = (history) => {
   let s = 0;
   const d = new Date();
   while (true) {
-    const key = d.toISOString().split("T")[0];
+    const key = localDayKey(d);
     if ((history[key] || []).length >= Math.ceil(HABITS.length / 2)) { s++; d.setDate(d.getDate() - 1); }
     else break;
   }
@@ -39,7 +45,7 @@ export const missedDays = (history) => {
   let missed = 0;
   const d = new Date();
   while (missed < 10) {
-    const key = d.toISOString().split("T")[0];
+    const key = localDayKey(d);
     if ((history[key] || []).length >= Math.ceil(HABITS.length / 2)) break;
     missed++;
     d.setDate(d.getDate() - 1);

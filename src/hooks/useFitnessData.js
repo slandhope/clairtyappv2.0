@@ -86,6 +86,22 @@ async function readSaved() {
 
 async function persist() {
   try {
+    let days = {}
+    try {
+      const raw = await AsyncStorage.getItem(STEPS_STORAGE_KEY)
+      const prev = raw ? JSON.parse(raw) : null
+      if (prev?.days && typeof prev.days === 'object') days = { ...prev.days }
+      if (prev?.date && Number(prev.steps) > 0 && days[prev.date] == null) {
+        days[prev.date] = Number(prev.steps) || 0
+      }
+    } catch (_e) {}
+    days[snapshot.date] = snapshot.steps
+    const cutoff = new Date()
+    cutoff.setDate(cutoff.getDate() - 30)
+    const cutoffKey = localDayKey(cutoff)
+    Object.keys(days).forEach((day) => {
+      if (day < cutoffKey) delete days[day]
+    })
     await AsyncStorage.setItem(STEPS_STORAGE_KEY, JSON.stringify({
       date: snapshot.date,
       steps: snapshot.steps,
@@ -93,10 +109,25 @@ async function persist() {
       activeMinutes: snapshot.activeMinutes,
       pendingSync: snapshot.pendingSync,
       source: snapshot.source,
+      days,
       updatedAt: Date.now(),
     }))
   } catch (e) {
     console.log('steps persist failed:', e.message)
+  }
+}
+
+export async function loadStepDays() {
+  try {
+    const raw = await AsyncStorage.getItem(STEPS_STORAGE_KEY)
+    const saved = raw ? JSON.parse(raw) : null
+    const days = saved?.days && typeof saved.days === 'object' ? { ...saved.days } : {}
+    if (saved?.date && Number(saved.steps) > 0) {
+      days[saved.date] = Math.max(Number(days[saved.date]) || 0, Number(saved.steps) || 0)
+    }
+    return days
+  } catch (e) {
+    return {}
   }
 }
 

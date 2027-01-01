@@ -19,7 +19,10 @@ function GlassBox({ children, style, borderRadius = 20 }) {
 
 export default function AudioPlayer({ item, onClose }) {
   const { accent } = useTheme()
-  const player = useAudioPlayer(item?.audio ? { uri: item.audio } : null)
+  const audioSource = typeof item?.audio === 'number'
+    ? item.audio
+    : (item?.audio ? { uri: item.audio } : null)
+  const player = useAudioPlayer(audioSource)
   const status = useAudioPlayerStatus(player)
   const [loading, setLoading] = useState(true)
   const [expanded, setExpanded] = useState(false)

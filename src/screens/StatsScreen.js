@@ -6,8 +6,8 @@ import { Dimensions, ScrollView, StyleSheet, Text, TouchableOpacity, View } from
 import { SafeAreaView } from "react-native-safe-area-context";
 import WallpaperScreen from '../components/WallpaperScreen';
 import Svg, { Defs, Path, Stop, LinearGradient as SvgGradient } from 'react-native-svg';
-import { calcScore } from '../constants';
-import { useFitnessData } from '../hooks/useFitnessData';
+import { calcScore, localDayKey } from '../constants';
+import { loadStepDays, useFitnessData } from '../hooks/useFitnessData';
 import { apiCall } from '../utils/api';
 
 const { width } = Dimensions.get("window");
@@ -49,6 +49,7 @@ export default function StatsScreen({ data, navigation, wallpaper }) {
   const { streak, history } = data || {}
   const { steps, sleepHours } = useFitnessData()
   const [completedCount, setCompletedCount] = useState(0)
+  const [stepDays, setStepDays] = useState({})
 
   useEffect(() => {
     const loadCompleted = async () => {
@@ -63,17 +64,20 @@ export default function StatsScreen({ data, navigation, wallpaper }) {
     loadCompleted()
   }, [])
 
+  useEffect(() => {
+    loadStepDays().then(setStepDays).catch(() => {})
+  }, [steps])
+
   // calculate real stats from history
-  const todayKey = new Date().toISOString().split('T')[0]
   const last7Days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date()
     d.setDate(d.getDate() - i)
-    return history?.[d.toISOString().split('T')[0]] || []
+    return history?.[localDayKey(d)] || []
   })
   const prev7Days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date()
     d.setDate(d.getDate() - (i + 7))
-    return history?.[d.toISOString().split('T')[0]] || []
+    return history?.[localDayKey(d)] || []
   })
 
   const thisWeekScore = last7Days.reduce((a, h) => a + h.length, 0)
@@ -84,11 +88,16 @@ export default function StatsScreen({ data, navigation, wallpaper }) {
   const chartData = Array.from({ length: 7 }, (_, i) => {
     const d = new Date()
     d.setDate(d.getDate() - (6 - i))
-    return calcScore(history?.[d.toISOString().split('T')[0]] || [])
+    return calcScore(history?.[localDayKey(d)] || [])
   })
 
-  // chart data — last 7 days steps (from local data, simplified)
-  const stepsChartData = chartData.map(s => s * 50) // approximate
+  const stepsChartData = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date()
+    d.setDate(d.getDate() - (6 - i))
+    const key = localDayKey(d)
+    if (key === localDayKey()) return Number(steps) || Number(stepDays[key]) || 0
+    return Number(stepDays[key]) || 0
+  })
 
   const getDate = () => new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })
 

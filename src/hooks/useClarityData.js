@@ -6,6 +6,38 @@ import { apiCall, login } from "../utils/api";
 
 const STORAGE_KEY = "clarity-data-v1";
 
+function habitChecks(history) {
+  return Object.values(history || {}).reduce((count, day) => count + (Array.isArray(day) ? day.length : 0), 0)
+}
+
+function latestHabitDay(history) {
+  return Object.keys(history || {}).filter((key) => (history[key] || []).length > 0).sort().pop() || ''
+}
+
+function mergeHabitHistory(localHistory, serverHistory) {
+  const local = localHistory || {}
+  const server = serverHistory || {}
+  if (habitChecks(server) === 0) return local
+  if (habitChecks(local) === 0) return server
+
+  const localLatest = latestHabitDay(local)
+  const serverLatest = latestHabitDay(server)
+  // An older server copy must not wipe newer local days.
+  if (localLatest && (!serverLatest || localLatest > serverLatest)) {
+    const merged = { ...server }
+    for (const [day, ids] of Object.entries(local)) {
+      merged[day] = Array.from(new Set([...(merged[day] || []), ...(Array.isArray(ids) ? ids : [])]))
+    }
+    return merged
+  }
+
+  const merged = { ...local }
+  for (const [day, ids] of Object.entries(server)) {
+    merged[day] = Array.from(new Set([...(merged[day] || []), ...(Array.isArray(ids) ? ids : [])]))
+  }
+  return merged
+}
+
 export function useClarityData() {
   const [loaded, setLoaded] = useState(false);
   const [history, setHistory] = useState({});
@@ -52,34 +84,44 @@ export function useClarityData() {
           console.log('Push token error:', e.message)
         }
 
-        // load from server
+        const raw = await AsyncStorage.getItem(STORAGE_KEY);
+        let localData = { history: {}, messages: [], weeklyInsight: null, seenMilestones: [] }
+        if(raw) {
+          const data = JSON.parse(raw);
+          localData = {
+            history: data.history || {},
+            messages: data.messages || [],
+            weeklyInsight: data.weeklyInsight || null,
+            seenMilestones: data.seenMilestones || [],
+          }
+        }
+
+        let nextHistory = localData.history
+        let nextMilestones = localData.seenMilestones
         try {
           const res = await apiCall('/api/sync/' + uid)
-          const serverData = await res.json()
-          if(serverData.exists) {
-            setHistory(serverData.history || {})
-            setSeenMilestones(serverData.seenMilestones || [])
-            await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({
-              history: serverData.history || {},
-              messages: [],
-              weeklyInsight: null,
-              seenMilestones: serverData.seenMilestones || []
-            }))
-            setLoaded(true)
-            return
+          if (res.ok) {
+            const serverData = await res.json()
+            if(serverData.exists) {
+              nextHistory = mergeHabitHistory(localData.history, serverData.history || {})
+              const serverMarks = serverData.seenMilestones || []
+              nextMilestones = Array.from(new Set([...(localData.seenMilestones || []), ...serverMarks]))
+            }
           }
         } catch(e) {
           console.log('server load failed, using local:', e.message)
         }
 
-        const raw = await AsyncStorage.getItem(STORAGE_KEY);
-        if(raw) {
-          const data = JSON.parse(raw);
-          setHistory(data.history || {});
-          setMessages(data.messages || []);
-          setWeeklyInsight(data.weeklyInsight || null);
-          setSeenMilestones(data.seenMilestones || []);
-        }
+        setHistory(nextHistory)
+        setMessages(localData.messages)
+        setWeeklyInsight(localData.weeklyInsight)
+        setSeenMilestones(nextMilestones)
+        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({
+          history: nextHistory,
+          messages: localData.messages,
+          weeklyInsight: localData.weeklyInsight,
+          seenMilestones: nextMilestones,
+        }))
       } catch(e) {
         console.log('load error:', e)
       }

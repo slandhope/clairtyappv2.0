@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { HABITS, todayKey } from '../constants'
+import { HABITS, localDayKey, todayKey } from '../constants'
 import { coachChat, parseJsonReply, shouldReusePlan, unreachableMessage } from './coachApi'
 
 export const DAILY_HABITS_KEY = 'clarity-daily-habits-v1'
@@ -132,7 +132,7 @@ function last7Frequency(history = {}) {
   for (let i = 0; i < 7; i += 1) {
     const d = new Date()
     d.setDate(d.getDate() - i)
-    const key = d.toISOString().split('T')[0]
+    const key = localDayKey(d)
     for (const id of history[key] || []) {
       if (counts[id] != null) counts[id] += 1
     }

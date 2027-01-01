@@ -1,5 +1,3 @@
-const RAILWAY_URL = 'https://clarity-app-production-e136.up.railway.app'
-
 export const WALLPAPERS = [
   {
     id: 'none',

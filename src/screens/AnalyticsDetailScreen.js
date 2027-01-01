@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Dimensions, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Defs, Path, Stop, LinearGradient as SvgGradient } from 'react-native-svg';
-import { calcScore } from '../constants';
+import { calcScore, localDayKey } from '../constants';
 import { useFitnessData } from '../hooks/useFitnessData';
 import { apiCall } from '../utils/api';
 
@@ -89,13 +89,13 @@ export default function AnalyticsDetailScreen({ navigation, data = {} }) {
   const getHistoryForDays = (count) => Array.from({ length: count }, (_, i) => {
     const d = new Date()
     d.setDate(d.getDate() - i)
-    return history[d.toISOString().split('T')[0]] || []
+    return history[localDayKey(d)] || []
   })
 
   const focusData = Array.from({ length: Math.min(days, 30) }, (_, i) => {
     const d = new Date()
     d.setDate(d.getDate() - (Math.min(days, 30) - 1 - i))
-    return calcScore(history[d.toISOString().split('T')[0]] || [])
+    return calcScore(history[localDayKey(d)] || [])
   })
   const energyData = focusData.map(s => s * 0.7)
 
@@ -105,7 +105,7 @@ export default function AnalyticsDetailScreen({ navigation, data = {} }) {
 
   const getHydration = () => {
     if(timeframe === 0) {
-      const todayKey = new Date().toISOString().split('T')[0]
+      const todayKey = localDayKey()
       const todayHabits = history[todayKey] || []
       return todayHabits.some(isHydrationHabit) ? '2.0L' : '0.0L'
     }
@@ -137,7 +137,7 @@ export default function AnalyticsDetailScreen({ navigation, data = {} }) {
 
   const getChartSubtitle = () => {
     if(timeframe === 0) {
-      const todayKey = new Date().toISOString().split('T')[0]
+      const todayKey = localDayKey()
       const todayScore = calcScore(history[todayKey] || [])
       return `Today's score: ${todayScore}/100`
     }
