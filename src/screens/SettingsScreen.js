@@ -8,6 +8,8 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { WALLPAPERS } from '../constants/wallpapers'
 import { useWallpaper } from '../hooks/useWallpaper'
 import { apiCall } from '../utils/api'
+import CoachProfileForm from '../components/CoachProfileForm'
+import { coachProfileSummary, loadCoachProfile } from '../utils/coachProfile'
 
 const ANIMALS = [
   { emoji: '🦊', name: 'Fox' },
@@ -34,12 +36,15 @@ export default function SettingsScreen({ profile, wallpaper, onLogout }) {
   const [darkMode, setDarkMode] = useState(true)
   const [autoMode, setAutoMode] = useState(false)
   const [versionTaps, setVersionTaps] = useState(0)
+  const [showCoachProfile, setShowCoachProfile] = useState(false)
+  const [coachSummary, setCoachSummary] = useState('No personal details saved yet.')
 
   useEffect(() => {
     AsyncStorage.getItem('reminder-hour').then(val => { if(val) setReminderHour(val) })
     AsyncStorage.getItem('dark-mode').then(val => { if(val !== null) setDarkMode(val === 'true') })
     AsyncStorage.getItem('auto-mode').then(val => { if(val) setAutoMode(val === 'true') })
     AsyncStorage.getItem('user-name').then(val => { if(val) setName(val) })
+    loadCoachProfile().then((profile) => setCoachSummary(coachProfileSummary(profile)))
   }, [])
 
   useEffect(() => {
@@ -179,6 +184,20 @@ export default function SettingsScreen({ profile, wallpaper, onLogout }) {
             <Feather name="chevron-right" size={20} color="rgba(255,255,255,0.2)" />
           </View>
         </TouchableOpacity>
+
+        <Text style={styles.sectionLabel}>COACH PROFILE</Text>
+        <View style={styles.cardGroup}>
+          <TouchableOpacity onPress={() => setShowCoachProfile(true)} style={styles.row}>
+            <View style={styles.rowLeft}>
+              <Feather name="user" size={18} color="#9F7AEA" style={{ marginRight: 12 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowLabel}>Personal details</Text>
+                <Text style={{ color: 'rgba(255,255,255,0.4)', fontSize: 12, marginTop: 2 }}>{coachSummary}</Text>
+              </View>
+            </View>
+            <Feather name="chevron-right" size={18} color="rgba(255,255,255,0.3)" />
+          </TouchableOpacity>
+        </View>
 
         <Text style={styles.sectionLabel}>WALLPAPER</Text>
         <View style={styles.cardGroup}>
@@ -429,6 +448,31 @@ export default function SettingsScreen({ profile, wallpaper, onLogout }) {
               <Text style={styles.saveBtnText}>{saved ? '✓ Saved!' : 'Save changes'}</Text>
             </TouchableOpacity>
 
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+
+      <Modal visible={showCoachProfile} animationType='slide' presentationStyle='pageSheet'>
+        <SafeAreaView style={styles.safe} edges={['top']}>
+          <View style={styles.header}>
+            <TouchableOpacity onPress={() => setShowCoachProfile(false)} style={styles.backBtnWrapper}>
+              <Feather name="chevron-left" size={28} color="#9F7AEA" />
+              <Text style={styles.backText}>Back</Text>
+            </TouchableOpacity>
+            <Text style={styles.headerTitle}>Coach Profile</Text>
+            <View style={{ width: 80 }} />
+          </View>
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps='handled'>
+            <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 13, lineHeight: 20, marginBottom: 8 }}>
+              Coach uses these details for plans. Stored on this device. Not medical advice.
+            </Text>
+            <CoachProfileForm
+              saveLabel='Save personal details'
+              onSaved={(profile) => {
+                setCoachSummary(coachProfileSummary(profile))
+                setShowCoachProfile(false)
+              }}
+            />
           </ScrollView>
         </SafeAreaView>
       </Modal>

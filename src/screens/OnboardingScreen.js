@@ -1,8 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as Haptics from 'expo-haptics'
 import { useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import CoachProfileForm from '../components/CoachProfileForm'
+import { markCoachProfilePrompted } from '../utils/coachProfile'
 
 const slides = [
   {
@@ -25,10 +27,17 @@ const slides = [
   },
 ]
 
-export default function OnboardingScreen({ onDone }) {
+export default function OnboardingScreen({ onDone, profileOnly = false }) {
   const [index, setIndex] = useState(0)
+  const [showProfile, setShowProfile] = useState(profileOnly)
   const slide = slides[index]
   const last = index === slides.length - 1
+
+  const finish = async () => {
+    await AsyncStorage.setItem('onboarding-done', 'yes')
+    await markCoachProfilePrompted()
+    onDone()
+  }
 
   const handleNext = async () => {
     try {
@@ -38,11 +47,43 @@ export default function OnboardingScreen({ onDone }) {
       setIndex(index + 1)
       return
     }
+    setShowProfile(true)
+  }
+
+  const handleSkipProfile = async () => {
+    try {
+      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+    } catch (_) {}
+    await finish()
+  }
+
+  const handleSavedProfile = async () => {
     try {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
     } catch (_) {}
-    await AsyncStorage.setItem('onboarding-done', 'yes')
-    onDone()
+    await finish()
+  }
+
+  if (showProfile) {
+    return (
+      <View style={styles.root}>
+        <SafeAreaView style={styles.safe} edges={['top', 'left', 'right', 'bottom']}>
+          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <ScrollView contentContainerStyle={styles.profileScroll} keyboardShouldPersistTaps='handled' showsVerticalScrollIndicator={false}>
+              <Text style={styles.profileKicker}>CLARITY</Text>
+              <Text style={styles.profileTitle}>Help Coach know you</Text>
+              <Text style={styles.profileDesc}>
+                Height, weight, sex, age, and activity help Coach give more useful plans. This stays on this device. You can skip and edit it later in Settings. This is not medical advice.
+              </Text>
+              <CoachProfileForm onSaved={handleSavedProfile} saveLabel='Save and continue' />
+              <Pressable onPress={handleSkipProfile} style={styles.skipBtn} accessibilityRole='button'>
+                <Text style={styles.skipText}>Skip for now</Text>
+              </Pressable>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </View>
+    )
   }
 
   return (
@@ -61,7 +102,7 @@ export default function OnboardingScreen({ onDone }) {
         </View>
 
         <Pressable onPress={handleNext} style={styles.btn} accessibilityRole='button'>
-          <Text style={styles.btnText}>{last ? 'Get started →' : 'Next →'}</Text>
+          <Text style={styles.btnText}>{last ? 'Continue →' : 'Next →'}</Text>
         </Pressable>
       </SafeAreaView>
     </View>
@@ -126,4 +167,10 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '800',
   },
+  profileScroll: { paddingBottom: 24 },
+  profileKicker: { color: '#c4b5fd', fontWeight: '800', letterSpacing: 2, marginTop: 8, marginBottom: 8 },
+  profileTitle: { color: '#fff', fontSize: 28, fontWeight: '800', marginBottom: 8 },
+  profileDesc: { color: 'rgba(255,255,255,0.65)', fontSize: 14, lineHeight: 21, marginBottom: 8 },
+  skipBtn: { marginTop: 16, alignItems: 'center', paddingVertical: 12 },
+  skipText: { color: 'rgba(255,255,255,0.7)', fontWeight: '700', fontSize: 15 },
 })

@@ -133,6 +133,7 @@ function App() {
   const wallpaper = useWallpaper()
   const [showOnboarding, setShowOnboarding] = useState(true)
   const [showLogin, setShowLogin] = useState(true)
+  const [showCoachProfile, setShowCoachProfile] = useState(false)
   const [bootReady, setBootReady] = useState(false)
 
   const { steps } = useFitnessData(data.toggleHabit, data.todayHabits)
@@ -170,14 +171,18 @@ function App() {
     let cancelled = false
     ;(async () => {
       try {
-        const [onboarding, loginType] = await Promise.all([
+        const [onboarding, loginType, profilePrompted] = await Promise.all([
           AsyncStorage.getItem('onboarding-done'),
           AsyncStorage.getItem('login-type'),
+          AsyncStorage.getItem('clarity-coach-profile-prompted'),
         ])
         if (cancelled) return
         if (onboarding === 'yes') setShowOnboarding(false)
         if (loginType === 'apple' || loginType === 'google' || loginType === 'guest') {
           setShowLogin(false)
+        }
+        if (onboarding === 'yes' && profilePrompted !== 'yes') {
+          setShowCoachProfile(true)
         }
       } finally {
         if (!cancelled) setBootReady(true)
@@ -208,7 +213,7 @@ function App() {
   )
 
   if (showOnboarding) {
-    return shell(<OnboardingScreen onDone={() => setShowOnboarding(false)} />)
+    return shell(<OnboardingScreen onDone={() => { setShowOnboarding(false); setShowCoachProfile(false) }} />)
   }
 
   if (showLogin) {
@@ -221,6 +226,10 @@ function App() {
         }}
       />
     )
+  }
+
+  if (showCoachProfile) {
+    return shell(<OnboardingScreen profileOnly onDone={() => setShowCoachProfile(false)} />)
   }
 
   console.log('[Clarity] tabs shell mounted')

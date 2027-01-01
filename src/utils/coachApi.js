@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { apiCall } from './api'
+import { coachProfilePrompt } from './coachProfile'
 
 export const COACH_CHAT_TIMEOUT_MS = 60000
 export const CLAUDE_UNREACHABLE = 'Coach could not reach Claude.'
@@ -18,11 +19,12 @@ export async function coachChat({ system, messages, timeoutMs = COACH_CHAT_TIMEO
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const userId = await AsyncStorage.getItem('user-id')
+    const profileBlock = await coachProfilePrompt()
     const res = await apiCall('/api/chat', {
       method: 'POST',
       signal: controller.signal,
       body: JSON.stringify({
-        system: `${SAFETY_PROMPT}\n\n${system || ''}`,
+        system: `${SAFETY_PROMPT}\n\n${profileBlock}\n\n${system || ''}`,
         messages: messages || [],
         userId,
       }),

@@ -247,6 +247,8 @@ export default function CoachScreen({ data, fasting, wallpaper }) {
 
     return `You are Clarity Coach — a personal AI wellness coach with access to the user's real health data.
 
+Use the saved personal profile (age, sex, height, weight, activity) when it is present. Do not invent missing profile fields.
+
 USER DATA:
 - Current streak: ${streak} days
 - Today's clarity score: ${todayScore}/100
