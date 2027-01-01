@@ -4,7 +4,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import * as Haptics from 'expo-haptics'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Dimensions, FlatList, Image, Modal, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Alert, Dimensions, FlatList, Image, Modal, ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Path } from 'react-native-svg'
 import AudioPlayer from '../components/AudioPlayer'
@@ -20,6 +20,8 @@ import { HABIT_DISCLAIMER, ensureTodayHabitPlan, loadDailyHabitPlan } from '../u
 import { ensureTodayWeightPlan, loadWeightGoal } from '../utils/weightGoal'
 import { coachNextDayNudge, evaluateDailyCompletion } from '../utils/dailyCompletion'
 import { ensureTodayLifestylePlan, loadLifestyleGoal } from '../utils/goalCoach'
+import { WATER_GOAL_ML, addMeal, addWater, fastingWindowNote, loadIntakeLog } from '../utils/intakeLog'
+import { loadGoalProgress, logWeightKg } from '../utils/goalProgress'
 
 const { width } = Dimensions.get('window')
 
@@ -147,6 +149,9 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
   const [completionNote, setCompletionNote] = useState('')
   const [goalPlan, setGoalPlan] = useState(null)
   const [freezes, setFreezes] = useState(0)
+  const [intake, setIntake] = useState({ waterMl: 0, meals: [] })
+  const [goalProgress, setGoalProgress] = useState(null)
+  const [weightInput, setWeightInput] = useState('')
 
   const planHabits = dailyPlan?.habits || []
   const completedHabits = planHabits.filter((habit) => todayHabits.includes(habit.id))
@@ -175,12 +180,14 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
         await ensureTodayHabitPlan({ data, tryApi: true })
       }
       setDailyPlan(await loadDailyHabitPlan())
+      setIntake(await loadIntakeLog())
+      setGoalProgress(await loadGoalProgress({ history, steps }))
       const status = await evaluateDailyCompletion({ data, fasting })
       setCompletionNote(status.dailyDone ? await coachNextDayNudge(status, { tryApi: true }) : '')
     } catch (e) {
       console.log('load habits error:', e.message)
     }
-  }, [data, fasting])
+  }, [data, fasting, history, steps])
 
   useEffect(() => {
     let cancelled = false
@@ -370,6 +377,70 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
               </View>
             </View>
           </GlassCard>
+
+          <GlassCard>
+            <Text style={styles.cardTitle}>WATER AND MEALS</Text>
+            <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 13, lineHeight: 19, marginTop: 6 }}>{fastingWindowNote(fasting)}</Text>
+            <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700', marginTop: 10 }}>{intake.waterMl || 0} / {WATER_GOAL_ML} ml</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+              <TouchableOpacity
+                onPress={async () => setIntake(await addWater(250))}
+                style={{ flex: 1, borderRadius: 12, paddingVertical: 10, alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.08)' }}
+              >
+                <Text style={{ color: '#fff', fontWeight: '700' }}>+250 ml water</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={async () => {
+                  if (fasting?.active) {
+                    Alert.alert('Fast in progress', 'Water is fine during the fast. Log meals after the eating window opens.')
+                    return
+                  }
+                  setIntake(await addMeal('meal', fasting))
+                }}
+                style={{ flex: 1, borderRadius: 12, paddingVertical: 10, alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.08)' }}
+              >
+                <Text style={{ color: '#fff', fontWeight: '700' }}>Log meal</Text>
+              </TouchableOpacity>
+            </View>
+            {(intake.meals || []).length ? (
+              <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12, marginTop: 8 }}>
+                Meals today: {intake.meals.length}. Last log {new Date(intake.meals[intake.meals.length - 1].at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.
+              </Text>
+            ) : null}
+          </GlassCard>
+
+          {goalProgress ? (
+            <GlassCard>
+              <Text style={styles.cardTitle}>GOAL PROGRESS · {String(goalProgress.title || '').toUpperCase()}</Text>
+              <Text style={{ color: '#fff', fontSize: 14, marginTop: 6 }}>{goalProgress.subtitle}</Text>
+              <Text style={{ color: accent.primary, fontSize: 13, fontWeight: '700', marginTop: 6 }}>{goalProgress.pct}% of this goal marker</Text>
+              <View style={{ marginTop: 10 }}>
+                <SparkLine data={goalProgress.series} color={accent.primary} width={width - 80} height={56} />
+              </View>
+              {goalProgress.canLogWeight ? (
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                  <TextInput
+                    value={weightInput}
+                    onChangeText={setWeightInput}
+                    keyboardType='decimal-pad'
+                    placeholder='Today’s kg'
+                    placeholderTextColor='rgba(255,255,255,0.35)'
+                    style={{ flex: 1, color: '#fff', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}
+                  />
+                  <TouchableOpacity
+                    onPress={async () => {
+                      await logWeightKg(weightInput)
+                      setWeightInput('')
+                      setGoalProgress(await loadGoalProgress({ history, steps }))
+                    }}
+                    style={{ borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' }}
+                  >
+                    <Text style={{ color: '#fff', fontWeight: '700' }}>Save</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
+            </GlassCard>
+          ) : null}
 
           {goalPlan?.goal ? (
             <GlassCard>

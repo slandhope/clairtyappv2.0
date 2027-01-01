@@ -25,6 +25,7 @@ import {
   takeCoachIntent,
 } from '../utils/fastingCoach'
 import { CLAUDE_UNREACHABLE, COACH_CHAT_TIMEOUT_MS, coachChat } from '../utils/coachApi'
+import { ensureWeeklyReview, summarizeWeeklyReview } from '../utils/weeklyReview'
 import WallpaperScreen from '../components/WallpaperScreen'
 import {
   FOCUS_OPTIONS,
@@ -412,8 +413,15 @@ YOUR ROLE:
 
   const generateInsight = async () => {
     setGeneratingInsight(true)
-    await sendMessage('Analyze my habit data and give me a personalized weekly insight. What patterns do you see and what should I focus on?')
+    const review = await ensureWeeklyReview({
+      history: data?.history || {},
+      fasting,
+      tryApi: true,
+      force: true,
+    })
+    setMessages(prev => [...prev, { role: 'assistant', content: summarizeWeeklyReview(review) }])
     setGeneratingInsight(false)
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100)
   }
 
   const generateDailyGoals = async () => {
@@ -659,10 +667,10 @@ YOUR ROLE:
             <View style={styles.insightWrap}>
               <GlassBox style={styles.insightCard} borderRadius={16}>
                 <TouchableOpacity onPress={generateInsight} activeOpacity={0.8} style={styles.insightInner} disabled={generatingInsight}>
-                  <Text style={styles.insightLabel}>WEEKLY INSIGHT</Text>
+                  <Text style={styles.insightLabel}>WEEKLY REVIEW</Text>
                   {generatingInsight
                     ? <ActivityIndicator color='#fff' style={{ marginTop: 4 }} />
-                    : <Text style={styles.insightCta}>Generate my insight →</Text>
+                    : <Text style={styles.insightCta}>Review this week and next week’s plan →</Text>
                   }
                 </TouchableOpacity>
               </GlassBox>

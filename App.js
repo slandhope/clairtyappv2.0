@@ -19,6 +19,7 @@ import { useFitnessData } from './src/hooks/useFitnessData'
 import { useProfile } from './src/hooks/useProfile'
 import { ThemeContext, useThemeProvider } from './src/hooks/useTheme'
 import { useWallpaper } from './src/hooks/useWallpaper'
+import { refreshLocalReminders } from './src/utils/localReminders'
 
 import AnalyticsDetailScreen from './src/screens/AnalyticsDetailScreen'
 import AwardsListScreen from './src/screens/AwardsListScreen'
@@ -128,6 +129,11 @@ function App() {
   const [bootReady, setBootReady] = useState(false)
 
   useFitnessData(data.toggleHabit, data.todayHabits)
+
+  useEffect(() => {
+    if (!data.loaded || !fasting?.loaded) return
+    refreshLocalReminders({ fasting }).catch(() => {})
+  }, [data.loaded, fasting?.loaded, fasting?.plannedStartHour, fasting?.plannedStartMinute, fasting?.active])
 
   useEffect(() => {
     let cancelled = false

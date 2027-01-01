@@ -45,8 +45,7 @@ export async function askPermission() {
 
 // schedule daily reminder at a specific hour
 export async function scheduleDailyReminder(hour = 20, minute = 0) {
-  // cancel old ones first
-  await Notifications.cancelAllScheduledNotificationsAsync()
+  await Notifications.cancelScheduledNotificationAsync('clarity-habits-reminder').catch(() => {})
 
   await Notifications.scheduleNotificationAsync({
     content: {

@@ -10,6 +10,7 @@ import { useWallpaper } from '../hooks/useWallpaper'
 import { apiCall } from '../utils/api'
 import CoachProfileForm from '../components/CoachProfileForm'
 import { coachProfileSummary, loadCoachProfile } from '../utils/coachProfile'
+import { refreshLocalReminders } from '../utils/localReminders'
 
 const ANIMALS = [
   { emoji: '🦊', name: 'Fox' },
@@ -72,6 +73,7 @@ export default function SettingsScreen({ profile, wallpaper, onLogout }) {
 
   const handleSaveReminder = async () => {
     await AsyncStorage.setItem('reminder-hour', reminderHour)
+    await refreshLocalReminders({ habitHour: Number(reminderHour) }).catch(() => {})
     setShowReminder(false)
   }
 
@@ -284,6 +286,9 @@ export default function SettingsScreen({ profile, wallpaper, onLogout }) {
               <Feather name="chevron-right" size={18} color="rgba(255,255,255,0.3)" />
             </View>
           </TouchableOpacity>
+          <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11, lineHeight: 16, marginTop: 8, marginHorizontal: 4 }}>
+            Local reminders cover today’s habits, water, and fast start. Expo Go can show them on this phone after permission is allowed. If Expo Go is closed, iOS may delay or skip a reminder.
+          </Text>
         </View>
 
         <Text style={styles.sectionLabel}>INTEGRATIONS</Text>
