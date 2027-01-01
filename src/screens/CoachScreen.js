@@ -48,6 +48,14 @@ import {
   nextDayNudge,
   saveCompletionNoticeDate,
 } from '../utils/dailyCompletion'
+import {
+  GOAL_DISCLAIMER,
+  applyLifestyleGoal,
+  ensureTodayLifestylePlan,
+  isLifestyleGoalRequest,
+  loadLifestyleGoal,
+  summarizeGoalPlan,
+} from '../utils/goalCoach'
 
 
 const QUICK_PROMPTS = [
@@ -122,6 +130,7 @@ export default function CoachScreen({ data, fasting }) {
   const [settingFocus, setSettingFocus] = useState(false)
   const [weightPlan, setWeightPlan] = useState(null)
   const [completionNote, setCompletionNote] = useState('')
+  const [goalPlan, setGoalPlan] = useState(null)
   const scrollRef = useRef(null)
   const localPlan = useMemo(() => recommendFastPlan({ fasting, data }), [fasting, data])
   const fastingRef = useRef(fasting)
@@ -265,7 +274,8 @@ YOUR ROLE:
 4. Be science-grounded, never preachy, max 150 words unless generating goals
 5. Fasting guidance is general wellness information, never medical advice. Default fast recommendations stay between 12 and 18 hours unless the user explicitly chooses longer.
 6. Today's Home habits should follow the user's stated focus plus recent habit history. Habit advice is general wellness information, never medical advice.
-7. If the user wants to lose weight, set daily water, movement, food, and sleep habits plus a 12-18h fast unless they customize. Do not promise a timeline as medical fact.`
+7. If the user wants to lose weight, set daily water, movement, food, and sleep habits plus a 12-18h fast unless they customize. Do not promise a timeline as medical fact.
+8. For goals like a marathon, 5K, getting stronger, or sleeping better, give today’s practical steps and the next step. Keep training advice gradual. Do not tell anyone to run through pain.`
   }
 
   const refreshHabitPlan = useCallback(async () => {
@@ -275,6 +285,10 @@ YOUR ROLE:
     const storedWeight = await loadWeightGoal()
     if (storedWeight || goal?.id === 'weight') {
       setWeightPlan(await ensureTodayWeightPlan({ data, fasting, tryApi: false }))
+    }
+    const storedLifestyle = await loadLifestyleGoal()
+    if (storedLifestyle) {
+      setGoalPlan(await ensureTodayLifestylePlan({ data, tryApi: false }))
     }
     const status = await evaluateDailyCompletion({ data, fasting })
     if (status.dailyDone) {
@@ -325,6 +339,25 @@ YOUR ROLE:
     setMessages(newMessages)
     setLoading(true)
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100)
+
+    if (isLifestyleGoalRequest(msg) && !isWeightGoalRequest(msg)) {
+      setSettingFocus(true)
+      try {
+        const plan = await applyLifestyleGoal(msg, { data, tryApi: true })
+        setGoalPlan(plan)
+        setFocusGoal(plan?.habitPlan?.focus || plan?.goal)
+        setHabitPlan(plan?.habitPlan || null)
+        setMessages((prev) => [...prev, { role: 'assistant', content: summarizeGoalPlan(plan) }])
+      } catch (e) {
+        const plan = await applyLifestyleGoal(msg, { data, tryApi: false })
+        setGoalPlan(plan)
+        setHabitPlan(plan?.habitPlan || null)
+        setMessages((prev) => [...prev, { role: 'assistant', content: summarizeGoalPlan(plan) }])
+      }
+      setSettingFocus(false)
+      setLoading(false)
+      return
+    }
 
     if (isWeightGoalRequest(msg)) {
       setSettingFocus(true)
@@ -413,7 +446,7 @@ YOUR ROLE:
 
   const prompts = active
     ? [`What should I do in hour ${live.hourNow}?`, 'I feel hungry — what should I do?', 'I want to drink more water today']
-    : ['I want to lose 10 kg', 'I want to drink more water today', 'Help me sleep better tonight', 'Help me plan today’s fast']
+    : ['I am running for a marathon, what should I do?', 'I want to run a 5k', 'I want to get stronger', 'I want to lose 10 kg']
 
   const customizeLengths = (showLonger || fasting?.showLonger)
     ? STANDARD_LENGTHS.concat(LONGER_LENGTHS)
@@ -562,6 +595,21 @@ YOUR ROLE:
                   <Text style={styles.insightLabel}>TODAY’S DAILY GOAL</Text>
                   <Text style={styles.planTitle}>Completed</Text>
                   <Text style={styles.planBody}>{completionNote}</Text>
+                </GlassBox>
+              </View>
+            ) : null}
+
+            {goalPlan?.goal ? (
+              <View style={styles.insightWrap}>
+                <GlassBox style={styles.planCard} borderRadius={16}>
+                  <Text style={styles.insightLabel}>GOAL · TODAY</Text>
+                  <Text style={styles.planTitle}>{goalPlan.goal.label}</Text>
+                  <Text style={styles.planBody}>{goalPlan.todayDo}</Text>
+                  {(goalPlan.todayActions || []).map((line) => (
+                    <Text key={line} style={styles.planBody}>• {line}</Text>
+                  ))}
+                  <Text style={styles.planMuted}>Next step: {goalPlan.nextStep}</Text>
+                  <Text style={styles.planMuted}>{GOAL_DISCLAIMER}</Text>
                 </GlassBox>
               </View>
             ) : null}

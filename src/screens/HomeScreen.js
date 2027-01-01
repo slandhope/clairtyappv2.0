@@ -18,6 +18,7 @@ import { apiCall } from '../utils/api'
 import { HABIT_DISCLAIMER, ensureTodayHabitPlan } from '../utils/dailyHabits'
 import { ensureTodayWeightPlan, loadWeightGoal } from '../utils/weightGoal'
 import { evaluateDailyCompletion, nextDayNudge } from '../utils/dailyCompletion'
+import { ensureTodayLifestylePlan, loadLifestyleGoal } from '../utils/goalCoach'
 
 const { width } = Dimensions.get('window')
 const RAILWAY_URL = 'https://clarity-app-production-e136.up.railway.app'
@@ -144,6 +145,7 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
   const [dailyPlan, setDailyPlan] = useState(null)
   const [weightPlan, setWeightPlan] = useState(null)
   const [completionNote, setCompletionNote] = useState('')
+  const [goalPlan, setGoalPlan] = useState(null)
   const [freezes, setFreezes] = useState(0)
 
   const planHabits = dailyPlan?.habits || []
@@ -165,6 +167,8 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
       setDailyPlan(plan)
       const storedWeight = await loadWeightGoal()
       if (storedWeight) setWeightPlan(await ensureTodayWeightPlan({ data, tryApi: false }))
+      const storedLifestyle = await loadLifestyleGoal()
+      if (storedLifestyle) setGoalPlan(await ensureTodayLifestylePlan({ data, tryApi: false }))
       const status = await evaluateDailyCompletion({ data, fasting })
       setCompletionNote(status.dailyDone ? nextDayNudge(status) : '')
     } catch (e) {
@@ -369,6 +373,18 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
               </View>
             </View>
           </GlassCard>
+
+          {goalPlan?.goal ? (
+            <GlassCard>
+              <Text style={styles.cardTitle}>TODAY’S PLAN · {goalPlan.goal.label.toUpperCase()}</Text>
+              <Text style={{ color: '#fff', fontSize: 14, lineHeight: 21, marginTop: 6 }}>{goalPlan.todayDo}</Text>
+              {(goalPlan.todayActions || []).map((line) => (
+                <Text key={line} style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13, lineHeight: 20, marginTop: 6 }}>• {line}</Text>
+              ))}
+              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12, lineHeight: 18, marginTop: 8 }}>Next step: {goalPlan.nextStep}</Text>
+              <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 11, lineHeight: 16, marginTop: 8 }}>{goalPlan.disclaimer}</Text>
+            </GlassCard>
+          ) : null}
 
           {weightPlan?.goal ? (
             <GlassCard>

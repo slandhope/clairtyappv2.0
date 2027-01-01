@@ -24,9 +24,17 @@ const FOCUS_CORE = {
   nutrition: 'nutrition',
   calm: 'breathwork',
   weight: 'hydration',
+  marathon: 'exercise',
+  fivek: 'exercise',
+  tenk: 'exercise',
+  strength: 'exercise',
+  run: 'exercise',
 }
 
 const WEIGHT_CORE_IDS = ['hydration', 'exercise', 'nutrition', 'sleep']
+const ENDURANCE_CORE_IDS = ['exercise', 'hydration', 'sleep', 'nutrition']
+const STRENGTH_CORE_IDS = ['exercise', 'nutrition', 'sleep', 'hydration']
+const SLEEP_CORE_IDS = ['sleep', 'screens', 'breathwork', 'hydration']
 
 const FOCUS_COPY = {
   water: {
@@ -53,6 +61,33 @@ const FOCUS_COPY = {
     exercise: { label: 'Walk or move for 30 min', tip: 'Keep the pace comfortable and repeatable.' },
     nutrition: { label: 'Eat a protein-and-plants meal', tip: 'Build a simple plate and stop when comfortably full.' },
     sleep: { label: 'Aim for 8 hours of sleep', tip: 'Protect bedtime so hunger and energy stay steadier tomorrow.' },
+  },
+  marathon: {
+    exercise: { label: 'Easy run, walk-run, or rest', tip: 'Keep today comfortable. Stop if you feel sharp pain.' },
+    hydration: { label: 'Drink 2L of water', tip: 'Sip through the day, including around the run.' },
+    sleep: { label: 'Aim for 8 hours of sleep', tip: 'Recovery is part of marathon training.' },
+    nutrition: { label: 'Eat a protein-and-plants meal', tip: 'Keep meals normal and steady, not extreme.' },
+  },
+  fivek: {
+    exercise: { label: 'Easy run or walk-run', tip: 'Practice comfortably. Save all-out efforts for later.' },
+    hydration: { label: 'Drink 2L of water', tip: 'Sip through the day.' },
+    sleep: { label: 'Aim for 8 hours of sleep', tip: 'Easy days work better after a full night.' },
+  },
+  tenk: {
+    exercise: { label: 'Easy run or walk-run', tip: 'Keep the pace conversational.' },
+    hydration: { label: 'Drink 2L of water', tip: 'Sip through the day.' },
+    sleep: { label: 'Aim for 8 hours of sleep', tip: 'Protect recovery.' },
+  },
+  run: {
+    exercise: { label: 'Easy walk-run', tip: 'Short and comfortable is enough for today.' },
+    hydration: { label: 'Drink 2L of water', tip: 'Sip through the day.' },
+    sleep: { label: 'Aim for 8 hours of sleep', tip: 'Rest helps a new running habit stick.' },
+  },
+  strength: {
+    exercise: { label: 'Short strength session or rest', tip: 'Use controlled weights and stop if form breaks.' },
+    nutrition: { label: 'Eat a protein-and-plants meal', tip: 'A normal meal is enough. No extreme diet needed.' },
+    sleep: { label: 'Aim for 8 hours of sleep', tip: 'Strength improves between sessions, not only during them.' },
+    hydration: { label: 'Drink 2L of water', tip: 'Sip through the day.' },
   },
 }
 
@@ -115,6 +150,12 @@ export function generateLocalDailyHabits({ focusId, history, date = todayKey() }
   const ids = []
   if (focusId === 'weight') {
     ids.push(...WEIGHT_CORE_IDS)
+  } else if (focusId === 'marathon' || focusId === 'fivek' || focusId === 'tenk' || focusId === 'run') {
+    ids.push(...ENDURANCE_CORE_IDS)
+  } else if (focusId === 'strength') {
+    ids.push(...STRENGTH_CORE_IDS)
+  } else if (focusId === 'sleep') {
+    ids.push(...SLEEP_CORE_IDS)
   } else if (coreId) {
     ids.push(coreId)
   }
