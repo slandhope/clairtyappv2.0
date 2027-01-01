@@ -29,7 +29,7 @@ import {
   hourByHourLines,
 } from '../constants/fasting'
 import { useTheme } from '../hooks/useTheme'
-import { recommendFastPlan, setCoachIntent } from '../utils/fastingCoach'
+import { ensureTodayFastPlan, setCoachIntent } from '../utils/fastingCoach'
 import { ensureTodayWeightPlan, loadWeightGoal } from '../utils/weightGoal'
 
 function Stepper({ label, value, onChange, min, max }) {
@@ -67,6 +67,7 @@ export default function FastingScreen({ fasting, data }) {
   const [showEnd, setShowEnd] = useState(false)
   const [pendingHours, setPendingHours] = useState(null)
   const [weightPlan, setWeightPlan] = useState(null)
+  const [fastPlan, setFastPlan] = useState(null)
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000)
@@ -79,7 +80,8 @@ export default function FastingScreen({ fasting, data }) {
       if (Number.isFinite(fasting.plannedStartMinute)) setPlanMinute(fasting.plannedStartMinute)
       ;(async () => {
         const stored = await loadWeightGoal()
-        if (stored) setWeightPlan(await ensureTodayWeightPlan({ data, fasting, tryApi: false }))
+        if (stored) setWeightPlan(await ensureTodayWeightPlan({ data, fasting, tryApi: true }))
+        setFastPlan(await ensureTodayFastPlan({ fasting, data, tryApi: true }))
       })()
     }, [fasting.plannedStartHour, fasting.plannedStartMinute, data, fasting])
   )
@@ -98,7 +100,11 @@ export default function FastingScreen({ fasting, data }) {
 
   const lengths = fasting.showLonger ? ALL_LENGTHS : STANDARD_LENGTHS
   const hoursList = hourByHourLines(goalHours, elapsedMs)
-  const localPlan = recommendFastPlan({ fasting, data })
+  const localPlan = fastPlan || {
+    hours: 14,
+    summary: 'Fallback fast: 14 hours.',
+    why: 'Coach could not reach Claude. Using a 14-hour fallback window until Claude is reachable.',
+  }
 
   const askCoach = async (intent = 'fast-plan') => {
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
@@ -176,6 +182,11 @@ export default function FastingScreen({ fasting, data }) {
               {(weightPlan.todayActions || []).slice(0, 4).map((line) => (
                 <Text key={line} style={styles.muted}>• {line}</Text>
               ))}
+              {weightPlan.source !== 'claude' ? (
+                <Text style={[styles.muted, { marginTop: 8 }]}>{weightPlan.coachNote}</Text>
+              ) : weightPlan.coachNote ? (
+                <Text style={[styles.body, { marginTop: 8 }]}>{weightPlan.coachNote}</Text>
+              ) : null}
               {weightPlan.timeline?.label ? (
                 <Text style={[styles.body, { marginTop: 8 }]}>{weightPlan.timeline.label}</Text>
               ) : null}
@@ -192,8 +203,10 @@ export default function FastingScreen({ fasting, data }) {
             </Text>
             <Text style={styles.muted}>
               {active
-                ? 'Open Coach for what this hour means, what to do, and questions. Guidance stays available offline.'
-                : 'Coach picks a starting window from your habits, streak, and recent fasts. You can accept it or customize length and start time.'}
+                ? 'Open Coach for what this hour means, what to do, and questions.'
+                : localPlan.source === 'claude'
+                  ? 'Claude picked this starting window from your habits and recent fasts. You can accept it or customize length and start time.'
+                  : 'Coach could not reach Claude. You can still use the 14-hour fallback or customize length and start time.'}
             </Text>
             <TouchableOpacity
               style={{ marginTop: 12 }}

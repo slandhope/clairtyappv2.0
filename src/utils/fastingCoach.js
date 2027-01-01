@@ -1,12 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { calcScore } from '../constants'
+import { calcScore, todayKey } from '../constants'
 import {
   MEDICAL_DISCLAIMER,
   coachingForElapsed,
   formatHoursLabel,
 } from '../constants/fasting'
+import { askedForLongerFast, clampFastHours, coachChat, parseJsonReply, shouldReusePlan, unreachableMessage } from './coachApi'
+import { loadWeightDayPlan } from './weightGoal'
 
 export const COACH_INTENT_KEY = 'clarity-coach-intent'
+export const FAST_DAY_PLAN_KEY = 'clarity-fast-day-plan'
 export const SAFE_PLAN_HOURS = [12, 14, 16, 18]
 
 export async function setCoachIntent(intent) {
@@ -77,16 +80,90 @@ export function recommendFastPlan({ fasting, data } = {}) {
   return {
     hours,
     reasons,
-    summary: `Coach recommends a ${hours}-hour fast.`,
-    why: reasons.join(' '),
+    summary: `Fallback fast: ${hours} hours.`,
+    why: unreachableMessage('Using a 14-hour fallback window until Claude is reachable.'),
     startHint: 'Start after your last meal, or use “I already started” if the window is already underway.',
     disclaimer: MEDICAL_DISCLAIMER,
-    source: 'local',
+    source: 'fallback',
   }
 }
 
+export async function loadTodayFastPlan() {
+  try {
+    const raw = await AsyncStorage.getItem(FAST_DAY_PLAN_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch (e) {
+    return null
+  }
+}
+
+async function saveTodayFastPlan(plan) {
+  await AsyncStorage.setItem(FAST_DAY_PLAN_KEY, JSON.stringify(plan))
+  return plan
+}
+
+export async function ensureTodayFastPlan({ fasting, data, tryApi = true, force = false, askedText = '' } = {}) {
+  const date = todayKey()
+  const existing = await loadTodayFastPlan()
+  if (shouldReusePlan(existing, { date, tryApi, force })) {
+    return existing
+  }
+
+  const weightPlan = await loadWeightDayPlan()
+  if (weightPlan?.date === date && weightPlan?.fastHours && (weightPlan.source === 'claude' || !tryApi)) {
+    return saveTodayFastPlan({
+      date,
+      hours: weightPlan.fastHours,
+      summary: `Coach recommends a ${weightPlan.fastHours}-hour fast.`,
+      why: weightPlan.coachNote,
+      explanation: weightPlan.coachNote,
+      startHint: 'Start after your last meal, or use “I already started” if the window is already underway.',
+      disclaimer: MEDICAL_DISCLAIMER,
+      source: weightPlan.source === 'claude' ? 'claude' : 'fallback',
+    })
+  }
+
+  let plan = {
+    date,
+    hours: 14,
+    summary: 'Fallback fast: 14 hours.',
+    why: unreachableMessage('Using a 14-hour fallback window until Claude is reachable.'),
+    explanation: unreachableMessage('Using a 14-hour fallback window until Claude is reachable.'),
+    startHint: 'Start after your last meal, or use “I already started” if the window is already underway.',
+    disclaimer: MEDICAL_DISCLAIMER,
+    source: 'fallback',
+  }
+
+  if (tryApi) {
+    try {
+      const reply = await coachChat({
+        system: 'Decide today’s fasting window and explain it. Return ONLY raw JSON, no markdown. Default hours must be 12-18 unless the user asked longer. Example: {"hours":16,"explanation":"...","whatToDo":"..."}',
+        messages: [{
+          role: 'user',
+          content: `Habit streak: ${data?.streak || 0}. Today’s habits: ${JSON.stringify(data?.todayHabits || [])}. Fast history: ${JSON.stringify((fasting?.history || []).slice(0, 7))}. Current goal hours: ${fasting?.goalHours || 'none'}. Active fast: ${fasting?.active ? 'yes' : 'no'}. User text: ${askedText || 'none'}.`,
+        }],
+      })
+      const parsed = parseJsonReply(reply)
+      const askedLonger = askedForLongerFast(askedText) || !!fasting?.showLonger
+      const hours = clampFastHours(parsed.hours, { askedLonger })
+      plan = {
+        ...plan,
+        hours,
+        summary: `Coach recommends a ${hours}-hour fast.`,
+        why: parsed.explanation || reply,
+        explanation: parsed.explanation || reply,
+        whatToDo: parsed.whatToDo || '',
+        source: 'claude',
+      }
+    } catch (e) {
+      plan = { ...plan, source: 'fallback' }
+    }
+  }
+
+  return saveTodayFastPlan(plan)
+}
+
 export function fastingCoachContext({ fasting, data } = {}) {
-  const plan = recommendFastPlan({ fasting, data })
   const stats = recentFastStats(fasting?.history)
   const active = fasting?.active
   const elapsedMs = active ? Math.max(0, Date.now() - active.startedAt) : 0
@@ -96,7 +173,7 @@ export function fastingCoachContext({ fasting, data } = {}) {
     'FASTING CONTEXT (on-device):',
     `- Current goal: ${fasting?.goalHours || 16} hours`,
     `- Active fast: ${active ? `yes, hour ${live.hourNow}, goal ${active.goalHours}h` : 'no'}`,
-    active ? `- This hour: ${live.stageTitle}. ${live.stageBody}` : `- Suggested start: ${plan.hours}h. ${plan.why}`,
+    active ? `- This hour: ${live.stageTitle}. ${live.stageBody}` : `- No active fast. Decide a 12-18h window unless the user asked longer.`,
     `- Fasting streak: ${fasting?.streak || 0} days`,
     `- Recent saved fasts: ${stats.count}, average ${stats.avgHours.toFixed(1)}h, goals met ${stats.metGoal}`,
     `- Habit streak: ${data?.streak || 0} days`,
@@ -105,28 +182,12 @@ export function fastingCoachContext({ fasting, data } = {}) {
   ].join('\n')
 }
 
-export function localCoachReply(question, { fasting, data } = {}) {
-  const q = String(question || '').toLowerCase()
-  const plan = recommendFastPlan({ fasting, data })
+export function localCoachReply(question, { fasting } = {}) {
   const active = fasting?.active
-
   if (active) {
     const live = coachingForElapsed(Date.now() - active.startedAt, active.goalHours)
-    return [
-      `You are in hour ${live.hourNow} of a ${active.goalHours}-hour fast. ${live.stageTitle}.`,
-      live.stageBody,
-      live.goalReached
-        ? 'Your goal is reached. End when you feel ready, and break the fast with a calm meal.'
-        : `${formatHoursLabel(live.remainingHours)} remain to the goal.`,
-      'Sip water, keep movement easy if energy dips, and stop if you feel faint, confused, or unwell.',
-      MEDICAL_DISCLAIMER,
-    ].join(' ')
+    return unreachableMessage(`You are in hour ${live.hourNow} of a ${active.goalHours}-hour fast. ${live.stageBody} Sip water and stop if you feel faint, confused, or unwell.`)
   }
-
-  if (q.includes('plan') || q.includes('how long') || q.includes('fast')) {
-    return `${plan.summary} ${plan.why} ${plan.startHint} You can accept ${plan.hours} hours or customize the length. ${MEDICAL_DISCLAIMER}`
-  }
-
-  return `I can help with a fasting plan or what to do during a fast. ${plan.summary} ${plan.why} ${MEDICAL_DISCLAIMER}`
+  return unreachableMessage('Ask again when the server is reachable. You can still start or customize a 12–18 hour fast on the Fast tab.')
 }
 

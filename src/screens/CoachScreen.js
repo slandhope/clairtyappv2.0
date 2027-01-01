@@ -18,13 +18,13 @@ import {
   formatTime,
 } from '../constants/fasting'
 import { useTheme } from '../hooks/useTheme'
-import { apiCall } from '../utils/api'
 import {
   fastingCoachContext,
   localCoachReply,
-  recommendFastPlan,
+  ensureTodayFastPlan,
   takeCoachIntent,
 } from '../utils/fastingCoach'
+import { CLAUDE_UNREACHABLE, COACH_CHAT_TIMEOUT_MS, coachChat } from '../utils/coachApi'
 import {
   FOCUS_OPTIONS,
   HABIT_DISCLAIMER,
@@ -45,7 +45,7 @@ import {
 import {
   evaluateDailyCompletion,
   loadCompletionNoticeDate,
-  nextDayNudge,
+  coachNextDayNudge,
   saveCompletionNoticeDate,
 } from '../utils/dailyCompletion'
 import {
@@ -81,20 +81,13 @@ function Stepper({ label, value, onChange, min, max }) {
   )
 }
 
-async function chatWithTimeout(body, ms = 8000) {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), ms)
-  try {
-    const res = await apiCall('/api/chat', {
-      method: 'POST',
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    })
-    if (!res.ok) throw new Error(`chat ${res.status}`)
-    return res.json()
-  } finally {
-    clearTimeout(timer)
-  }
+async function chatWithTimeout(body, ms = COACH_CHAT_TIMEOUT_MS) {
+  const reply = await coachChat({
+    system: body.system,
+    messages: body.messages,
+    timeoutMs: ms,
+  })
+  return { content: [{ text: reply }] }
 }
 
 function GlassBox({ children, style, borderRadius = 20 }) {
@@ -118,7 +111,8 @@ export default function CoachScreen({ data, fasting }) {
   const [now, setNow] = useState(() => Date.now())
   const [showPlan, setShowPlan] = useState(true)
   const [customizing, setCustomizing] = useState(false)
-  const [customHours, setCustomHours] = useState(() => recommendFastPlan({ fasting, data }).hours)
+  const [customHours, setCustomHours] = useState(14)
+  const [fastPlan, setFastPlan] = useState(null)
   const [startMode, setStartMode] = useState('later')
   const [planHour, setPlanHour] = useState(() => new Date().getHours())
   const [planMinute, setPlanMinute] = useState(() => new Date().getMinutes())
@@ -132,7 +126,13 @@ export default function CoachScreen({ data, fasting }) {
   const [completionNote, setCompletionNote] = useState('')
   const [goalPlan, setGoalPlan] = useState(null)
   const scrollRef = useRef(null)
-  const localPlan = useMemo(() => recommendFastPlan({ fasting, data }), [fasting, data])
+  const localPlan = fastPlan || {
+    hours: 14,
+    summary: 'Fallback fast: 14 hours.',
+    why: `${CLAUDE_UNREACHABLE} Using a 14-hour fallback window until Claude is reachable.`,
+    startHint: 'Start after your last meal, or use “I already started” if the window is already underway.',
+    source: 'fallback',
+  }
   const fastingRef = useRef(fasting)
   const planRef = useRef(localPlan)
   fastingRef.current = fasting
@@ -154,25 +154,16 @@ export default function CoachScreen({ data, fasting }) {
 
   const enrichPlanFromCoach = useCallback(async () => {
     setAiWhy('')
-    setPlanSource('local')
-    const currentPlan = planRef.current
+    setPlanSource('fallback')
     try {
-      const userId = await AsyncStorage.getItem('user-id')
-      const json = await chatWithTimeout({
-        system: `${fastingCoachContext({ fasting: fastingRef.current, data })}\n\nWhen asked for a fasting plan, stay between 12 and 18 hours unless the user already chose longer. Explain why in plain language. Do not give medical advice.`,
-        messages: [{
-          role: 'user',
-          content: `Recommend a starting fast length. Local rules currently suggest ${currentPlan.hours} hours because: ${currentPlan.why} Reply in 2-4 sentences.`,
-        }],
-        userId,
-      })
-      const reply = json.content?.[0]?.text
-      if (reply) {
-        setAiWhy(reply)
-        setPlanSource('coach')
-      }
+      const plan = await ensureTodayFastPlan({ fasting: fastingRef.current, data, tryApi: true, force: true })
+      setFastPlan(plan)
+      setCustomHours(plan.hours)
+      setAiWhy(plan.why || plan.explanation)
+      setPlanSource(plan.source)
     } catch (e) {
-      setPlanSource('local')
+      setPlanSource('fallback')
+      setAiWhy(`${CLAUDE_UNREACHABLE} Using a 14-hour fallback window until Claude is reachable.`)
     }
   }, [data])
 
@@ -194,12 +185,16 @@ export default function CoachScreen({ data, fasting }) {
         }
         if (intent === 'fast-guidance' && currentFasting?.active) {
           const hourCopy = coachingForElapsed(Date.now() - currentFasting.active.startedAt, currentFasting.active.goalHours)
+          let content = `${CLAUDE_UNREACHABLE} You are in hour ${hourCopy.hourNow}. ${hourCopy.stageBody} ${MEDICAL_DISCLAIMER}`
+          try {
+            content = await coachChat({
+              system: `${fastingCoachContext({ fasting: currentFasting, data })}\n\nExplain what to do in this fasting hour. Keep it practical.`,
+              messages: [{ role: 'user', content: `What should I do in hour ${hourCopy.hourNow} of my ${currentFasting.active.goalHours}h fast?` }],
+            })
+          } catch (e) { }
           setMessages((prev) => {
-            if (prev.some((msg) => msg.role === 'assistant' && msg.content.startsWith('This hour:'))) return prev
-            return [...prev, {
-              role: 'assistant',
-              content: `This hour: ${hourCopy.stageTitle}. ${hourCopy.stageBody} ${MEDICAL_DISCLAIMER}`,
-            }]
+            if (prev.some((msg) => msg.role === 'assistant' && (msg.content.startsWith('This hour:') || msg.content.startsWith(CLAUDE_UNREACHABLE)))) return prev
+            return [...prev, { role: 'assistant', content }]
           })
         }
       })()
@@ -281,24 +276,33 @@ YOUR ROLE:
   const refreshHabitPlan = useCallback(async () => {
     const goal = await loadFocusGoal()
     setFocusGoal(goal)
-    setHabitPlan(await ensureTodayHabitPlan({ data, focus: goal, tryApi: false }))
     const storedWeight = await loadWeightGoal()
-    if (storedWeight || goal?.id === 'weight') {
-      setWeightPlan(await ensureTodayWeightPlan({ data, fasting, tryApi: false }))
-    }
     const storedLifestyle = await loadLifestyleGoal()
     if (storedLifestyle) {
-      setGoalPlan(await ensureTodayLifestylePlan({ data, tryApi: false }))
+      setGoalPlan(await ensureTodayLifestylePlan({ data, tryApi: true }))
     }
+    if (storedWeight || goal?.id === 'weight') {
+      const weight = await ensureTodayWeightPlan({ data, fasting, tryApi: true })
+      setWeightPlan(weight)
+      setHabitPlan(weight?.habitPlan || await ensureTodayHabitPlan({ data, focus: goal, tryApi: true }))
+    } else if (storedLifestyle) {
+      const lifestyle = await ensureTodayLifestylePlan({ data, tryApi: true })
+      setHabitPlan(lifestyle?.habitPlan || await ensureTodayHabitPlan({ data, focus: goal, tryApi: true }))
+    } else {
+      setHabitPlan(await ensureTodayHabitPlan({ data, focus: goal, tryApi: true }))
+    }
+    const loadedFastPlan = await ensureTodayFastPlan({ fasting, data, tryApi: true })
+    setFastPlan(loadedFastPlan)
+    setCustomHours((current) => current || loadedFastPlan.hours)
     const status = await evaluateDailyCompletion({ data, fasting })
     if (status.dailyDone) {
-      const note = nextDayNudge(status)
+      const note = await coachNextDayNudge(status, { tryApi: true })
       setCompletionNote(note)
       const noticed = await loadCompletionNoticeDate()
       if (noticed !== status.date) {
         await saveCompletionNoticeDate(status.date)
         setMessages((prev) => {
-          if (prev.some((msg) => msg.role === 'assistant' && msg.content.startsWith('Today’s daily goal is completed.'))) return prev
+          if (prev.some((msg) => msg.role === 'assistant' && msg.content.includes('Today’s daily goal is completed.'))) return prev
           return [...prev, { role: 'assistant', content: note }]
         })
       }
@@ -393,7 +397,8 @@ YOUR ROLE:
         messages: newMessages.slice(-6),
         userId: userId
       })
-      const reply = json.content?.[0]?.text || localCoachReply(msg, { fasting, data })
+      const reply = json.content?.[0]?.text
+      if (!reply) throw new Error('empty claude reply')
       setMessages(prev => [...prev, { role: 'assistant', content: reply }])
     } catch(e) {
       setMessages(prev => [...prev, { role: 'assistant', content: localCoachReply(msg, { fasting, data }) }])
@@ -521,9 +526,9 @@ YOUR ROLE:
                       <Text style={styles.planTitle}>{localPlan.summary}</Text>
                       <Text style={styles.planBody}>{aiWhy || localPlan.why}</Text>
                       <Text style={styles.planMuted}>
-                        {planSource === 'coach'
-                          ? 'Coach added this note from your habits and fasting history. The starting length stays in the 12–18 hour range unless you customize longer.'
-                          : 'This plan used on-device rules because Coach could not reach the server. You can still accept or customize it.'}
+                        {planSource === 'claude'
+                          ? 'Claude wrote this fasting plan from your habits and history. The starting length stays in the 12–18 hour range unless you customize longer.'
+                          : `${CLAUDE_UNREACHABLE} You can still accept or customize the 14-hour fallback.`}
                       </Text>
                       <Text style={styles.planMuted}>{localPlan.startHint} If you start at {formatTime(plannedStart)}, a {customizing ? customHours : localPlan.hours}h fast ends around {formatTime(plannedStart + (customizing ? customHours : localPlan.hours) * 36e5)}.</Text>
                       {!customizing ? (

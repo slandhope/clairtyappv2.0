@@ -12,17 +12,31 @@ export async function apiCall(endpoint, options = {}) {
     headers['Authorization'] = 'Bearer ' + token
   }
 
-  const res = await fetch(API_URL + endpoint, {
-    ...options,
-    headers,
-  })
-
-  if(res.status === 401 || res.status === 403) {
-    console.log('Auth failed, clearing token')
-    await AsyncStorage.removeItem('auth-token')
+  const timeoutMs = options.timeoutMs ?? (String(endpoint).includes('/api/chat') ? 60000 : 20000)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort()
+    else options.signal.addEventListener('abort', () => controller.abort(), { once: true })
   }
 
-  return res
+  try {
+    const { timeoutMs: _timeoutMs, signal: _signal, headers: _headers, ...rest } = options
+    const res = await fetch(API_URL + endpoint, {
+      ...rest,
+      headers,
+      signal: controller.signal,
+    })
+
+    if(res.status === 401 || res.status === 403) {
+      console.log('Auth failed, clearing token')
+      await AsyncStorage.removeItem('auth-token')
+    }
+
+    return res
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export async function login(userId, name, loginType) {

@@ -1,9 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { todayKey } from '../constants'
 import { MEDICAL_DISCLAIMER } from '../constants/fasting'
-import { apiCall } from './api'
-import { applyFocusAndPlan, ensureTodayHabitPlan, saveFocusGoal } from './dailyHabits'
-import { recommendFastPlan } from './fastingCoach'
+import { HABIT_DISCLAIMER, applyFocusAndPlan, ensureTodayHabitPlan, saveDailyHabitPlan, saveFocusGoal } from './dailyHabits'
+import { askedForLongerFast, clampFastHours, coachChat, parseJsonReply, shouldReusePlan, unreachableMessage } from './coachApi'
 
 export const WEIGHT_GOAL_KEY = 'clarity-weight-goal'
 export const WEIGHT_DAY_PLAN_KEY = 'clarity-weight-day-plan'
@@ -131,36 +130,29 @@ async function saveWeightDayPlan(plan) {
   return plan
 }
 
-async function tryCoachWeightNote(goal, localSummary) {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 8000)
-  try {
-    const res = await apiCall('/api/chat', {
-      method: 'POST',
-      signal: controller.signal,
-      body: JSON.stringify({
-        system: 'You are a cautious wellness coach. Reply in 3-5 sentences. Give practical daily habits and a 12-18h fasting window. Do not promise a timeline as medical fact. Say this is not medical advice. Do not recommend multi-day fasts.',
-        messages: [{ role: 'user', content: localSummary }],
-      }),
-    })
-    if (!res.ok) throw new Error(`chat ${res.status}`)
-    const json = await res.json()
-    return json.content?.[0]?.text || ''
-  } finally {
-    clearTimeout(timer)
-  }
+async function tryCoachWeightPlan(goal, data, fasting) {
+  const reply = await coachChat({
+    system: 'Write today’s weight-goal plan. Return ONLY raw JSON, no markdown. Decide the habits, fasting window, and what to do today. Use habitIds from: sleep, exercise, hydration, meditation, nutrition, breathwork, screens. Fast hours must be 12-18 unless the user asked longer. Include a rough week range from 0.25-0.5 kg/week and say it is not a promise. Example: {"habits":[{"habitId":"hydration","label":"Drink water","tip":"..."}],"fastHours":16,"todayDo":"...","todayActions":["..."],"nextStep":"...","explanation":"..."}',
+    messages: [{
+      role: 'user',
+      content: `Goal: ${goal.raw || goal.label}. Amount: ${goal.amount} ${goal.unit}. Approx kg: ${goal.kgApprox}. Habit history: ${JSON.stringify(data?.history || {})}. Fast history: ${JSON.stringify((fasting?.history || []).slice(0, 5))}. Habit streak: ${data?.streak || 0}.`,
+    }],
+  })
+  const parsed = parseJsonReply(reply)
+  if (!Array.isArray(parsed.habits) || parsed.habits.length < 3) throw new Error('too few habits')
+  if (!parsed.fastHours) throw new Error('no fast hours')
+  return { parsed, reply }
 }
 
 export function summarizeWeightPlan(plan) {
   if (!plan) return ''
   const actions = (plan.todayActions || []).map((line, i) => `${i + 1}. ${line}`).join(' ')
-  const sourceNote = plan.source === 'coach' && plan.coachNote
-    ? plan.coachNote
-    : 'This daily plan used on-device rules because Coach could not reach the server.'
+  if (plan.source !== 'claude') {
+    return unreachableMessage(`Fallback for ${plan.goal?.label || 'your weight goal'}: drink water, walk, eat a simple meal, sleep, and use a 14h fast unless you customize. ${plan.paceNote || ''}`)
+  }
   return [
-    `Today’s plan for ${plan.goal?.label || 'your weight goal'}: ${actions}`,
+    plan.coachNote || plan.explanation || `Today’s plan for ${plan.goal?.label || 'your weight goal'}: ${actions}`,
     plan.paceNote,
-    sourceNote,
     WEIGHT_DISCLAIMER,
     MEDICAL_DISCLAIMER,
   ].filter(Boolean).join(' ')
@@ -172,12 +164,12 @@ export async function ensureTodayWeightPlan({ data, fasting, goal, forceHabits =
   if (!storedGoal) return null
 
   const existing = await loadWeightDayPlan()
-  if (!forceHabits && existing?.date === date && existing?.goal?.label === storedGoal.label) {
+  if (shouldReusePlan(existing, { date, tryApi, force: forceHabits }) && existing?.goal?.label === storedGoal.label) {
     return saveWeightDayPlan(withWeightTimeline(existing))
   }
 
-  const habitPlan = forceHabits
-    ? await applyFocusAndPlan({ id: 'weight', label: storedGoal.label, raw: storedGoal.raw }, data, { tryApi })
+  let habitPlan = forceHabits
+    ? await applyFocusAndPlan({ id: 'weight', label: storedGoal.label, raw: storedGoal.raw }, data, { tryApi: false })
     : await ensureTodayHabitPlan({
       data,
       focus: { id: 'weight', label: storedGoal.label, raw: storedGoal.raw },
@@ -185,8 +177,45 @@ export async function ensureTodayWeightPlan({ data, fasting, goal, forceHabits =
       tryApi: false,
     })
 
-  const fast = recommendFastPlan({ fasting, data })
-  const fastHours = Math.min(18, Math.max(12, fast.hours))
+  let fastHours = 14
+  let todayDo = 'Drink water, walk, eat a simple meal, and sleep.'
+  let actions = todayActions(habitPlan, fastHours, fasting?.active)
+  let nextStep = 'Repeat the basics tomorrow.'
+  let source = 'fallback'
+  let coachNote = unreachableMessage('Using a short fallback plan until Claude is reachable.')
+
+  if (tryApi) {
+    try {
+      const { parsed, reply } = await tryCoachWeightPlan(storedGoal, data, fasting)
+      const askedLonger = askedForLongerFast(storedGoal.raw)
+      fastHours = clampFastHours(parsed.fastHours, { askedLonger })
+      todayDo = parsed.todayDo || todayDo
+      actions = Array.isArray(parsed.todayActions) && parsed.todayActions.length ? parsed.todayActions : actions
+      nextStep = parsed.nextStep || nextStep
+      coachNote = parsed.explanation || reply
+      source = 'claude'
+      if (Array.isArray(parsed.habits) && parsed.habits.length) {
+        habitPlan = await saveDailyHabitPlan({
+          date,
+          focus: { id: 'weight', label: storedGoal.label, raw: storedGoal.raw },
+          habits: parsed.habits.map((habit) => ({
+            id: habit.habitId || habit.id,
+            label: habit.label || habit.target,
+            tip: habit.tip,
+            emoji: '✨',
+            points: 10,
+          })).filter((habit) => habit.id),
+          source: 'claude',
+          note: coachNote,
+          disclaimer: HABIT_DISCLAIMER,
+        })
+      }
+    } catch (e) {
+      source = 'fallback'
+      coachNote = unreachableMessage('Using a short fallback plan until Claude is reachable.')
+    }
+  }
+
   if (!fasting?.active && fasting?.setGoalHours) {
     fasting.setGoalHours(fastHours)
   }
@@ -196,21 +225,14 @@ export async function ensureTodayWeightPlan({ data, fasting, goal, forceHabits =
     goal: storedGoal,
     habitPlan,
     fastHours,
-    todayActions: todayActions(habitPlan, fastHours, fasting?.active),
+    todayDo,
+    todayActions: actions,
+    nextStep,
     paceNote: steadyPaceNote(storedGoal),
     timeline: timelineRange(storedGoal),
     disclaimer: WEIGHT_DISCLAIMER,
-    source: 'local',
-    coachNote: '',
-  }
-
-  if (tryApi) {
-    try {
-      const note = await tryCoachWeightNote(storedGoal, summarizeWeightPlan(plan))
-      if (note) plan = { ...plan, source: 'coach', coachNote: note }
-    } catch (e) {
-      plan = { ...plan, source: 'local' }
-    }
+    source,
+    coachNote,
   }
 
   return saveWeightDayPlan(plan)

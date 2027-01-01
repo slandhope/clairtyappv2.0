@@ -3,8 +3,11 @@ import { todayKey } from '../constants'
 import { hoursBetween, localDayKey } from '../constants/fasting'
 import { loadDailyHabitPlan } from './dailyHabits'
 import { loadWeightDayPlan, loadWeightGoal } from './weightGoal'
+import { coachChat, unreachableMessage } from './coachApi'
+import { loadLifestyleDayPlan } from './goalCoach'
 
 export const COMPLETION_NOTICE_KEY = 'clarity-daily-complete-notice'
+export const COMPLETION_NOTE_KEY = 'clarity-daily-complete-note'
 
 function fastCompletedToday(fasting) {
   if (fasting?.active) {
@@ -45,42 +48,46 @@ export async function evaluateDailyCompletion({ data, fasting } = {}) {
 }
 
 export function nextDayNudge(status) {
-  const ids = (status?.completedHabits || []).map((habit) => habit.id)
-  const lines = [
-    'Today’s daily goal is completed.',
-    'For tomorrow, do another steady day.',
-  ]
+  const labels = (status?.completedHabits || []).map((habit) => habit.label).join(', ') || 'today’s checked habits'
+  return unreachableMessage(`Today’s daily goal is completed. Tomorrow, repeat what you finished: ${labels}.`)
+}
 
-  if (ids.includes('exercise')) {
-    lines.push('You finished movement today, so tomorrow add a little more walking or steps if that felt comfortable.')
-  } else {
-    lines.push('Tomorrow, keep a short walk on the list so movement stays in the day.')
+export async function coachNextDayNudge(status, { tryApi = true } = {}) {
+  const fallback = nextDayNudge(status)
+  if (!status?.dailyDone) return ''
+  try {
+    const cached = await AsyncStorage.getItem(COMPLETION_NOTE_KEY)
+    const parsed = cached ? JSON.parse(cached) : null
+    if (parsed?.date === status.date && parsed?.text && (parsed.source === 'claude' || !tryApi)) {
+      return parsed.text
+    }
+  } catch (e) { }
+
+  if (!tryApi) return fallback
+
+  try {
+    const lifestyle = await loadLifestyleDayPlan()
+    const reply = await coachChat({
+      system: 'The user finished today’s daily goal. Write 3-5 sentences of next-day coaching from what they actually completed. Say today’s daily goal is completed. Keep fasting suggestions in 12-18 hours unless they customized longer. Do not tell them to run through pain.',
+      messages: [{
+        role: 'user',
+        content: JSON.stringify({
+          completedHabits: status.completedHabits,
+          planned: status.planned,
+          fastDone: status.fastDone,
+          fastingGoalHours: status.fastingGoalHours,
+          weightGoal: status.weightGoal,
+          lifestyleGoal: lifestyle?.goal || null,
+        }),
+      }],
+    })
+    const text = `Today’s daily goal is completed. ${reply}`
+    await AsyncStorage.setItem(COMPLETION_NOTE_KEY, JSON.stringify({ date: status.date, text, source: 'claude' }))
+    return text
+  } catch (e) {
+    await AsyncStorage.setItem(COMPLETION_NOTE_KEY, JSON.stringify({ date: status.date, text: fallback, source: 'fallback' }))
+    return fallback
   }
-
-  if (ids.includes('hydration')) {
-    lines.push('You hit water today. Tomorrow keep a bottle nearby and take another glass with meals.')
-  } else {
-    lines.push('Tomorrow, make water one of the first checks.')
-  }
-
-  if (ids.includes('nutrition')) {
-    lines.push('Keep tomorrow’s meals simple: protein, plants, and stop when comfortably full.')
-  }
-
-  if (ids.includes('sleep')) {
-    lines.push('Protect bedtime again tomorrow so the next day starts steadier.')
-  }
-
-  if (status?.fastDone && status?.fastingGoalHours) {
-    lines.push(`If fasting still suits you, use a similar ${status.fastingGoalHours}h window tomorrow, still in the 12–18h range unless you customize.`)
-  }
-
-  if (status?.weightGoal) {
-    lines.push(`Each finished day is one more step closer to ${status.weightGoal.label}. That is encouragement, not a promise.`)
-  }
-
-  lines.push('This is general wellness coaching, not medical advice.')
-  return lines.join(' ')
 }
 
 export async function loadCompletionNoticeDate() {

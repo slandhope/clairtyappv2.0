@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { HABITS, todayKey } from '../constants'
-import { apiCall } from './api'
+import { coachChat, parseJsonReply, shouldReusePlan, unreachableMessage } from './coachApi'
 
 export const DAILY_HABITS_KEY = 'clarity-daily-habits-v1'
 export const FOCUS_GOAL_KEY = 'clarity-focus-goal'
@@ -218,66 +218,47 @@ function normalizeApiHabits(goals = [], focusId) {
   return habits
 }
 
-async function tryCoachHabitPlan({ focus, data, localHabits }) {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 8000)
-  try {
-    const res = await apiCall('/api/chat', {
-      method: 'POST',
-      signal: controller.signal,
-      body: JSON.stringify({
-        system: `You help pick today's wellness habits. Return ONLY raw JSON, no markdown. Use ONLY these habitIds: sleep, exercise, hydration, meditation, nutrition, breathwork, screens. Pick 4 or 5 habits. Put the user's focus first. This is not medical advice. Example: {"goals":[{"habitId":"hydration","target":"Drink 2L of water","tip":"Sip through the day"}]}`,
-        messages: [{
-          role: 'user',
-          content: `Today's focus: ${focus?.label || 'balanced day'}. Recent completed habit ids by date: ${JSON.stringify(data?.history || {})}. Local draft: ${localHabits.map((h) => h.id).join(', ')}.`,
-        }],
-      }),
-    })
-    if (!res.ok) throw new Error(`chat ${res.status}`)
-    const json = await res.json()
-    const reply = json.content?.[0]?.text || ''
-    const match = reply.match(/\{[\s\S]*\}/)
-    if (!match) throw new Error('no json')
-    const parsed = JSON.parse(match[0])
-    const habits = normalizeApiHabits(parsed.goals || parsed.habits || [], focus?.id)
-    if (habits.length < 3) throw new Error('too few habits')
-    const coreId = FOCUS_CORE[focus?.id]
-    if (coreId && !habits.some((habit) => habit.id === coreId)) {
-      habits.unshift(decorateHabit(habitById(coreId), focus?.id))
-    }
-    return habits.slice(0, 5)
-  } finally {
-    clearTimeout(timer)
-  }
+function minimalHabits() {
+  return ['hydration', 'exercise', 'sleep', 'nutrition'].map((id) => decorateHabit(habitById(id), null))
+}
+
+async function tryCoachHabitPlan({ focus, data }) {
+  const reply = await coachChat({
+    system: 'Decide today’s Home habits. Return ONLY raw JSON, no markdown. Use ONLY these habitIds: sleep, exercise, hydration, meditation, nutrition, breathwork, screens. Pick 4 or 5 habits that fit the user’s focus and recent history. Write the labels and tips yourself. Example: {"goals":[{"habitId":"hydration","target":"Drink 2L of water","tip":"Sip through the day"}],"note":"short explanation"}',
+    messages: [{
+      role: 'user',
+      content: `Today's focus: ${focus?.label || focus?.raw || 'balanced day'}. Recent completed habit ids by date: ${JSON.stringify(data?.history || {})}.`,
+    }],
+  })
+  const parsed = parseJsonReply(reply)
+  const habits = normalizeApiHabits(parsed.goals || parsed.habits || [], focus?.id)
+  if (habits.length < 3) throw new Error('too few habits')
+  return { habits: habits.slice(0, 5), note: parsed.note || reply }
 }
 
 export async function ensureTodayHabitPlan({ data, focus, force = false, tryApi = false } = {}) {
   const date = todayKey()
   const storedFocus = focus || await loadFocusGoal()
   const existing = await loadDailyHabitPlan()
-  if (!force && existing?.date === date && Array.isArray(existing.habits) && existing.habits.length) {
+  if (shouldReusePlan(existing, { date, tryApi, force }) && Array.isArray(existing.habits) && existing.habits.length) {
     return existing
   }
 
-  const localHabits = generateLocalDailyHabits({
-    focusId: storedFocus?.id,
-    history: data?.history || {},
-    date,
-  })
   let plan = {
     date,
     focus: storedFocus,
-    habits: localHabits,
-    source: 'local',
+    habits: minimalHabits(),
+    source: 'fallback',
+    note: unreachableMessage('Showing a short basic habit list until Claude is reachable.'),
     disclaimer: HABIT_DISCLAIMER,
   }
 
   if (tryApi) {
     try {
-      const apiHabits = await tryCoachHabitPlan({ focus: storedFocus, data, localHabits })
-      plan = { ...plan, habits: apiHabits, source: 'coach' }
+      const apiPlan = await tryCoachHabitPlan({ focus: storedFocus, data })
+      plan = { ...plan, habits: apiPlan.habits, source: 'claude', note: apiPlan.note }
     } catch (e) {
-      plan = { ...plan, source: 'local' }
+      plan = { ...plan, source: 'fallback', note: unreachableMessage('Showing a short basic habit list until Claude is reachable.') }
     }
   }
 
@@ -296,8 +277,8 @@ export async function applyFocusAndPlan(focusInput, data, { tryApi = true } = {}
 export function summarizePlan(plan) {
   const labels = (plan?.habits || []).map((habit) => habit.label).join(', ')
   const focusLabel = plan?.focus?.label || 'a balanced day'
-  const sourceNote = plan?.source === 'coach'
-    ? 'Coach refined this list from your goal and recent history.'
-    : 'This list used on-device rules because Coach could not reach the server.'
-  return `Today’s Home habits follow ${focusLabel}: ${labels}. ${sourceNote} ${HABIT_DISCLAIMER}`
+  if (plan?.source !== 'claude') {
+    return `${unreachableMessage('Showing a short basic habit list until Claude is reachable.')} Today’s fallback habits: ${labels}. ${HABIT_DISCLAIMER}`
+  }
+  return `Today’s Home habits follow ${focusLabel}: ${labels}. ${plan.note || ''} ${HABIT_DISCLAIMER}`
 }

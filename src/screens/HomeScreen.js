@@ -15,9 +15,9 @@ import { calcScore } from '../constants'
 import { useFitnessData } from '../hooks/useFitnessData'
 import { useTheme } from '../hooks/useTheme'
 import { apiCall } from '../utils/api'
-import { HABIT_DISCLAIMER, ensureTodayHabitPlan } from '../utils/dailyHabits'
+import { HABIT_DISCLAIMER, ensureTodayHabitPlan, loadDailyHabitPlan } from '../utils/dailyHabits'
 import { ensureTodayWeightPlan, loadWeightGoal } from '../utils/weightGoal'
-import { evaluateDailyCompletion, nextDayNudge } from '../utils/dailyCompletion'
+import { coachNextDayNudge, evaluateDailyCompletion } from '../utils/dailyCompletion'
 import { ensureTodayLifestylePlan, loadLifestyleGoal } from '../utils/goalCoach'
 
 const { width } = Dimensions.get('window')
@@ -163,14 +163,20 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
 
   const loadDailyHabits = useCallback(async () => {
     try {
-      const plan = await ensureTodayHabitPlan({ data, tryApi: false })
-      setDailyPlan(plan)
       const storedWeight = await loadWeightGoal()
-      if (storedWeight) setWeightPlan(await ensureTodayWeightPlan({ data, tryApi: false }))
       const storedLifestyle = await loadLifestyleGoal()
-      if (storedLifestyle) setGoalPlan(await ensureTodayLifestylePlan({ data, tryApi: false }))
+      if (storedLifestyle) {
+        setGoalPlan(await ensureTodayLifestylePlan({ data, tryApi: true }))
+      }
+      if (storedWeight) {
+        const weight = await ensureTodayWeightPlan({ data, fasting, tryApi: true })
+        setWeightPlan(weight)
+      } else if (!storedLifestyle) {
+        await ensureTodayHabitPlan({ data, tryApi: true })
+      }
+      setDailyPlan(await loadDailyHabitPlan())
       const status = await evaluateDailyCompletion({ data, fasting })
-      setCompletionNote(status.dailyDone ? nextDayNudge(status) : '')
+      setCompletionNote(status.dailyDone ? await coachNextDayNudge(status, { tryApi: true }) : '')
     } catch (e) {
       console.log('load habits error:', e.message)
     }
@@ -181,7 +187,7 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
     ;(async () => {
       try {
         const status = await evaluateDailyCompletion({ data, fasting })
-        if (!cancelled) setCompletionNote(status.dailyDone ? nextDayNudge(status) : '')
+        if (!cancelled) setCompletionNote(status.dailyDone ? await coachNextDayNudge(status, { tryApi: true }) : '')
       } catch (e) { }
     })()
     return () => { cancelled = true }
@@ -382,6 +388,9 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
                 <Text key={line} style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13, lineHeight: 20, marginTop: 6 }}>• {line}</Text>
               ))}
               <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12, lineHeight: 18, marginTop: 8 }}>Next step: {goalPlan.nextStep}</Text>
+              {goalPlan.source !== 'claude' ? (
+                <Text style={{ color: '#fbbf24', fontSize: 12, lineHeight: 18, marginTop: 8 }}>{goalPlan.coachNote}</Text>
+              ) : null}
               <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 11, lineHeight: 16, marginTop: 8 }}>{goalPlan.disclaimer}</Text>
             </GlassCard>
           ) : null}
@@ -395,6 +404,11 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
               {weightPlan.timeline?.label ? (
                 <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700', marginTop: 8 }}>{weightPlan.timeline.label}</Text>
               ) : null}
+              {weightPlan.source !== 'claude' ? (
+                <Text style={{ color: '#fbbf24', fontSize: 12, lineHeight: 18, marginTop: 8 }}>{weightPlan.coachNote}</Text>
+              ) : (
+                <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13, lineHeight: 20, marginTop: 8 }}>{weightPlan.coachNote}</Text>
+              )}
               <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 11, lineHeight: 16, marginTop: 8 }}>{weightPlan.paceNote}</Text>
             </GlassCard>
           ) : null}
@@ -411,6 +425,9 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
               <Text style={styles.cardTitle}>✦ TODAYS HABITS</Text>
               <Text style={[styles.cardPct, { color: accent.primary }]}>{completedHabits.length}/{totalHabits || 0}</Text>
             </View>
+            {dailyPlan?.source === 'fallback' && dailyPlan?.note ? (
+              <Text style={{ color: '#fbbf24', fontSize: 12, lineHeight: 18, marginBottom: 8 }}>{dailyPlan.note}</Text>
+            ) : null}
             {dailyPlan?.focus?.label ? (
               <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12, marginBottom: 8 }}>
                 Today’s focus: {dailyPlan.focus.label}

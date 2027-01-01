@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { todayKey } from '../constants'
-import { apiCall } from './api'
-import { applyFocusAndPlan, ensureTodayHabitPlan, saveFocusGoal } from './dailyHabits'
+import { coachChat, parseJsonReply, shouldReusePlan, unreachableMessage } from './coachApi'
+import { HABIT_DISCLAIMER, applyFocusAndPlan, ensureTodayHabitPlan, saveDailyHabitPlan, saveFocusGoal } from './dailyHabits'
 
 export const LIFESTYLE_GOAL_KEY = 'clarity-lifestyle-goal'
 export const LIFESTYLE_DAY_PLAN_KEY = 'clarity-lifestyle-day-plan'
@@ -209,37 +209,30 @@ async function saveLifestyleDayPlan(plan) {
   return plan
 }
 
-async function tryCoachGoalNote(goal, localSummary) {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 8000)
-  try {
-    const res = await apiCall('/api/chat', {
-      method: 'POST',
-      signal: controller.signal,
-      body: JSON.stringify({
-        system: 'You are a cautious wellness coach. Reply in 3-5 sentences. Give today’s practical steps and the next step. Be conservative. Do not give medical advice or aggressive injury-risk training. Do not recommend running through pain.',
-        messages: [{ role: 'user', content: localSummary }],
-      }),
-    })
-    if (!res.ok) throw new Error(`chat ${res.status}`)
-    const json = await res.json()
-    return json.content?.[0]?.text || ''
-  } finally {
-    clearTimeout(timer)
-  }
+async function tryCoachGoalPlan(goal, data) {
+  const reply = await coachChat({
+    system: 'Write today’s lifestyle-goal plan. Return ONLY raw JSON, no markdown. Decide today’s habits, what to do, and the next step. Use habitIds from: sleep, exercise, hydration, meditation, nutrition, breathwork, screens. Keep training gradual. Example: {"habits":[{"habitId":"exercise","label":"Easy walk-run","tip":"..."}],"fastHours":14,"todayDo":"...","todayActions":["..."],"nextStep":"...","explanation":"..."}',
+    messages: [{
+      role: 'user',
+      content: `Goal: ${goal.raw || goal.label}. Goal id: ${goal.id}. Habit history: ${JSON.stringify(data?.history || {})}. Habit streak: ${data?.streak || 0}.`,
+    }],
+  })
+  const parsed = parseJsonReply(reply)
+  if (!Array.isArray(parsed.habits) || parsed.habits.length < 3) throw new Error('too few habits')
+  if (!parsed.todayDo) throw new Error('no today plan')
+  return { parsed, reply }
 }
 
 export function summarizeGoalPlan(plan) {
   if (!plan) return ''
+  if (plan.source !== 'claude') {
+    return unreachableMessage(`Fallback for ${plan.goal?.label || 'your goal'}: move easily if it feels comfortable, drink water, eat a simple meal, and sleep. Stop if anything hurts.`)
+  }
   const actions = (plan.todayActions || []).map((line, i) => `${i + 1}. ${line}`).join(' ')
-  const sourceNote = plan.source === 'coach' && plan.coachNote
-    ? plan.coachNote
-    : 'This daily plan used on-device rules because Coach could not reach the server.'
   return [
-    `For ${plan.goal?.label || 'your goal'}, do this today: ${plan.todayDo}`,
+    plan.coachNote || plan.explanation || `For ${plan.goal?.label || 'your goal'}, do this today: ${plan.todayDo}`,
     actions,
-    `Next step: ${plan.nextStep}`,
-    sourceNote,
+    plan.nextStep ? `Next step: ${plan.nextStep}` : '',
     GOAL_DISCLAIMER,
   ].filter(Boolean).join(' ')
 }
@@ -250,12 +243,12 @@ export async function ensureTodayLifestylePlan({ data, goal, forceHabits = false
   if (!storedGoal) return null
 
   const existing = await loadLifestyleDayPlan()
-  if (!forceHabits && existing?.date === date && existing?.goal?.id === storedGoal.id) {
+  if (shouldReusePlan(existing, { date, tryApi, force: forceHabits }) && existing?.goal?.id === storedGoal.id) {
     return existing
   }
 
-  const habitPlan = forceHabits
-    ? await applyFocusAndPlan({ id: storedGoal.id, label: storedGoal.label, raw: storedGoal.raw }, data, { tryApi })
+  let habitPlan = forceHabits
+    ? await applyFocusAndPlan({ id: storedGoal.id, label: storedGoal.label, raw: storedGoal.raw }, data, { tryApi: false })
     : await ensureTodayHabitPlan({
       data,
       focus: { id: storedGoal.id, label: storedGoal.label, raw: storedGoal.raw },
@@ -263,30 +256,53 @@ export async function ensureTodayLifestylePlan({ data, goal, forceHabits = false
       tryApi: false,
     })
 
-  const local = buildLocalPlan(storedGoal, date)
-  let plan = {
-    date,
-    goal: storedGoal,
-    habitPlan,
-    kind: local.kind,
-    todayDo: local.todayDo,
-    todayActions: local.todayActions,
-    nextStep: local.nextStep,
-    disclaimer: GOAL_DISCLAIMER,
-    source: 'local',
-    coachNote: '',
-  }
+  let todayDo = 'Move easily if it feels comfortable, drink water, eat a simple meal, and sleep.'
+  let todayActions = [todayDo, 'Stop if you feel pain.', 'This is a short fallback until Claude is reachable.']
+  let nextStep = 'Try again tomorrow.'
+  let source = 'fallback'
+  let coachNote = unreachableMessage('Using a short fallback plan until Claude is reachable.')
 
   if (tryApi) {
     try {
-      const note = await tryCoachGoalNote(storedGoal, summarizeGoalPlan(plan))
-      if (note) plan = { ...plan, source: 'coach', coachNote: note }
+      const { parsed, reply } = await tryCoachGoalPlan(storedGoal, data)
+      todayDo = parsed.todayDo || todayDo
+      todayActions = Array.isArray(parsed.todayActions) && parsed.todayActions.length ? parsed.todayActions : todayActions
+      nextStep = parsed.nextStep || nextStep
+      coachNote = parsed.explanation || reply
+      source = 'claude'
+      if (Array.isArray(parsed.habits) && parsed.habits.length) {
+        habitPlan = await saveDailyHabitPlan({
+          date,
+          focus: { id: storedGoal.id, label: storedGoal.label, raw: storedGoal.raw },
+          habits: parsed.habits.map((habit) => ({
+            id: habit.habitId || habit.id,
+            label: habit.label || habit.target,
+            tip: habit.tip,
+            emoji: '✨',
+            points: 10,
+          })).filter((habit) => habit.id),
+          source: 'claude',
+          note: coachNote,
+          disclaimer: HABIT_DISCLAIMER,
+        })
+      }
     } catch (e) {
-      plan = { ...plan, source: 'local' }
+      source = 'fallback'
+      coachNote = unreachableMessage('Using a short fallback plan until Claude is reachable.')
     }
   }
 
-  return saveLifestyleDayPlan(plan)
+  return saveLifestyleDayPlan({
+    date,
+    goal: storedGoal,
+    habitPlan,
+    todayDo,
+    todayActions,
+    nextStep,
+    disclaimer: GOAL_DISCLAIMER,
+    source,
+    coachNote,
+  })
 }
 
 export async function applyLifestyleGoal(text, { data, tryApi = true } = {}) {
