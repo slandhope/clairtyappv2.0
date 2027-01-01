@@ -42,6 +42,12 @@ import {
   loadWeightGoal,
   summarizeWeightPlan,
 } from '../utils/weightGoal'
+import {
+  evaluateDailyCompletion,
+  loadCompletionNoticeDate,
+  nextDayNudge,
+  saveCompletionNoticeDate,
+} from '../utils/dailyCompletion'
 
 
 const QUICK_PROMPTS = [
@@ -115,6 +121,7 @@ export default function CoachScreen({ data, fasting }) {
   const [habitPlan, setHabitPlan] = useState(null)
   const [settingFocus, setSettingFocus] = useState(false)
   const [weightPlan, setWeightPlan] = useState(null)
+  const [completionNote, setCompletionNote] = useState('')
   const scrollRef = useRef(null)
   const localPlan = useMemo(() => recommendFastPlan({ fasting, data }), [fasting, data])
   const fastingRef = useRef(fasting)
@@ -268,6 +275,21 @@ YOUR ROLE:
     const storedWeight = await loadWeightGoal()
     if (storedWeight || goal?.id === 'weight') {
       setWeightPlan(await ensureTodayWeightPlan({ data, fasting, tryApi: false }))
+    }
+    const status = await evaluateDailyCompletion({ data, fasting })
+    if (status.dailyDone) {
+      const note = nextDayNudge(status)
+      setCompletionNote(note)
+      const noticed = await loadCompletionNoticeDate()
+      if (noticed !== status.date) {
+        await saveCompletionNoticeDate(status.date)
+        setMessages((prev) => {
+          if (prev.some((msg) => msg.role === 'assistant' && msg.content.startsWith('Today’s daily goal is completed.'))) return prev
+          return [...prev, { role: 'assistant', content: note }]
+        })
+      }
+    } else {
+      setCompletionNote('')
     }
   }, [data, fasting])
 
@@ -534,6 +556,16 @@ YOUR ROLE:
               </View>
             )}
 
+            {completionNote ? (
+              <View style={styles.insightWrap}>
+                <GlassBox style={styles.planCard} borderRadius={16}>
+                  <Text style={styles.insightLabel}>TODAY’S DAILY GOAL</Text>
+                  <Text style={styles.planTitle}>Completed</Text>
+                  <Text style={styles.planBody}>{completionNote}</Text>
+                </GlassBox>
+              </View>
+            ) : null}
+
             {weightPlan?.goal ? (
               <View style={styles.insightWrap}>
                 <GlassBox style={styles.planCard} borderRadius={16}>
@@ -542,6 +574,9 @@ YOUR ROLE:
                   {(weightPlan.todayActions || []).map((line) => (
                     <Text key={line} style={styles.planBody}>• {line}</Text>
                   ))}
+                  {weightPlan.timeline?.label ? (
+                    <Text style={styles.planTitle}>{weightPlan.timeline.label}</Text>
+                  ) : null}
                   <Text style={styles.planMuted}>{weightPlan.paceNote}</Text>
                   <Text style={styles.planMuted}>{WEIGHT_DISCLAIMER}</Text>
                 </GlassBox>

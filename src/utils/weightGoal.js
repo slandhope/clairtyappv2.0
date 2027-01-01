@@ -51,10 +51,45 @@ export function isWeightGoalRequest(text) {
   return !!parseWeightGoal(q)
 }
 
+export function kgForGoal(goal) {
+  if (!goal) return 0
+  if (Number.isFinite(goal.kgApprox) && goal.kgApprox > 0) return goal.kgApprox
+  return goal.unit === 'lb' ? Number(goal.amount) * 0.453592 : Number(goal.amount) || 0
+}
+
+export function timelineRange(goal) {
+  const kg = kgForGoal(goal)
+  if (!kg) return null
+  const minWeeks = Math.max(1, Math.round(kg / 0.5))
+  const maxWeeks = Math.max(minWeeks, Math.round(kg / 0.25))
+  const amountLabel = `${goal.amount} ${goal.unit === 'kg' ? 'kg' : 'pounds'}`
+  const converted = goal.unit === 'lb'
+    ? `${amountLabel} is about ${kg.toFixed(1)} kg. `
+    : ''
+  return {
+    kg,
+    minWeeks,
+    maxWeeks,
+    label: `Rough range: about ${minWeeks}–${maxWeeks} weeks`,
+    note: `${converted}Rough range: about ${minWeeks}–${maxWeeks} weeks at 0.25–0.5 kg/week. This is a rough range, not a promise, and not medical advice.`,
+  }
+}
+
 export function steadyPaceNote(goal) {
   if (!goal) return ''
   const amountLabel = `${goal.amount} ${goal.unit === 'kg' ? 'kg' : 'pounds'}`
-  return `A steady pace for many people is around 0.25–0.5 kg (about 0.5–1 lb) a week, but bodies vary. Treat ${amountLabel} as a long, gradual aim rather than a deadline. ${WEIGHT_DISCLAIMER}`
+  const range = timelineRange(goal)
+  return `A steady pace for many people is around 0.25–0.5 kg (about 0.5–1 lb) a week, but bodies vary. Treat ${amountLabel} as a long, gradual aim rather than a deadline. ${range?.note || ''} ${WEIGHT_DISCLAIMER}`
+}
+
+export function withWeightTimeline(plan) {
+  if (!plan?.goal) return plan
+  const range = timelineRange(plan.goal)
+  return {
+    ...plan,
+    timeline: range,
+    paceNote: steadyPaceNote(plan.goal),
+  }
 }
 
 function todayActions(habitPlan, fastHours, activeFast) {
@@ -138,7 +173,7 @@ export async function ensureTodayWeightPlan({ data, fasting, goal, forceHabits =
 
   const existing = await loadWeightDayPlan()
   if (!forceHabits && existing?.date === date && existing?.goal?.label === storedGoal.label) {
-    return existing
+    return saveWeightDayPlan(withWeightTimeline(existing))
   }
 
   const habitPlan = forceHabits
@@ -163,6 +198,7 @@ export async function ensureTodayWeightPlan({ data, fasting, goal, forceHabits =
     fastHours,
     todayActions: todayActions(habitPlan, fastHours, fasting?.active),
     paceNote: steadyPaceNote(storedGoal),
+    timeline: timelineRange(storedGoal),
     disclaimer: WEIGHT_DISCLAIMER,
     source: 'local',
     coachNote: '',

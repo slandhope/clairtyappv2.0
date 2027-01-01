@@ -176,6 +176,9 @@ export default function FastingScreen({ fasting, data }) {
               {(weightPlan.todayActions || []).slice(0, 4).map((line) => (
                 <Text key={line} style={styles.muted}>• {line}</Text>
               ))}
+              {weightPlan.timeline?.label ? (
+                <Text style={[styles.body, { marginTop: 8 }]}>{weightPlan.timeline.label}</Text>
+              ) : null}
               <Text style={[styles.muted, { marginTop: 8 }]}>{weightPlan.paceNote}</Text>
             </GlassCard>
           ) : null}

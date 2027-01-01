@@ -17,6 +17,7 @@ import { useTheme } from '../hooks/useTheme'
 import { apiCall } from '../utils/api'
 import { HABIT_DISCLAIMER, ensureTodayHabitPlan } from '../utils/dailyHabits'
 import { ensureTodayWeightPlan, loadWeightGoal } from '../utils/weightGoal'
+import { evaluateDailyCompletion, nextDayNudge } from '../utils/dailyCompletion'
 
 const { width } = Dimensions.get('window')
 const RAILWAY_URL = 'https://clarity-app-production-e136.up.railway.app'
@@ -125,7 +126,7 @@ function ContentCard({ item, accent, onPlay }) {
   )
 }
 
-export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, navigation: navigationProp }) {
+export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, navigation: navigationProp, fasting }) {
   const { todayHabits, streak, toggleHabit, history } = data
   const { accent } = useTheme()
   const insets = useSafeAreaInsets()
@@ -142,6 +143,7 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
   const [playingVideo, setPlayingVideo] = useState(null)
   const [dailyPlan, setDailyPlan] = useState(null)
   const [weightPlan, setWeightPlan] = useState(null)
+  const [completionNote, setCompletionNote] = useState('')
   const [freezes, setFreezes] = useState(0)
 
   const planHabits = dailyPlan?.habits || []
@@ -163,10 +165,23 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
       setDailyPlan(plan)
       const storedWeight = await loadWeightGoal()
       if (storedWeight) setWeightPlan(await ensureTodayWeightPlan({ data, tryApi: false }))
+      const status = await evaluateDailyCompletion({ data, fasting })
+      setCompletionNote(status.dailyDone ? nextDayNudge(status) : '')
     } catch (e) {
       console.log('load habits error:', e.message)
     }
-  }, [data])
+  }, [data, fasting])
+
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const status = await evaluateDailyCompletion({ data, fasting })
+        if (!cancelled) setCompletionNote(status.dailyDone ? nextDayNudge(status) : '')
+      } catch (e) { }
+    })()
+    return () => { cancelled = true }
+  }, [data, data?.todayHabits, fasting, fasting?.active, fasting?.history])
 
   const loadFreezes = useCallback(async () => {
     try {
@@ -361,7 +376,17 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
               {(weightPlan.todayActions || []).map((line) => (
                 <Text key={line} style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13, lineHeight: 20, marginTop: 6 }}>• {line}</Text>
               ))}
+              {weightPlan.timeline?.label ? (
+                <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700', marginTop: 8 }}>{weightPlan.timeline.label}</Text>
+              ) : null}
               <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 11, lineHeight: 16, marginTop: 8 }}>{weightPlan.paceNote}</Text>
+            </GlassCard>
+          ) : null}
+
+          {completionNote ? (
+            <GlassCard>
+              <Text style={styles.cardTitle}>TODAY’S DAILY GOAL</Text>
+              <Text style={{ color: '#fff', fontSize: 14, lineHeight: 21, marginTop: 6 }}>{completionNote}</Text>
             </GlassCard>
           ) : null}
 
