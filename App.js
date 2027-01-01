@@ -10,7 +10,6 @@ import { StatusBar } from 'expo-status-bar'
 import { useEffect, useState } from 'react'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 
 import ErrorBoundary from './src/components/ErrorBoundary'
@@ -57,29 +56,22 @@ const TABS = [
 ]
 
 function TabItem({ route, focused, onPress }) {
-  const scale = useSharedValue(1)
   const tab = TABS.find(t => t.name === route.name)
-  const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }))
 
   return (
     <TouchableOpacity
       onPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-        scale.value = withSpring(0.85, { damping: 8 }, () => { scale.value = withSpring(1, { damping: 8 }) })
         onPress()
       }}
-      onPressIn={() => { scale.value = withSpring(1.15, { damping: 6, stiffness: 300 }) }}
-      onPressOut={() => { scale.value = withSpring(1, { damping: 10, stiffness: 200 }) }}
       style={styles.ftab}
-      activeOpacity={1}
+      activeOpacity={0.8}
     >
       {focused && <View style={styles.activeBlob} />}
-      <Animated.View style={animStyle}>
-        <Feather name={tab?.icon || 'circle'} size={20} color={focused ? '#fff' : 'rgba(255,255,255,0.55)'} />
-      </Animated.View>
-      <Animated.Text style={[styles.ftabLabel, animStyle, { color: focused ? '#fff' : 'rgba(255,255,255,0.55)', fontWeight: focused ? '600' : '400' }]}>
+      <Feather name={tab?.icon || 'circle'} size={18} color={focused ? '#fff' : 'rgba(255,255,255,0.5)'} />
+      <Text style={[styles.ftabLabel, { color: focused ? '#fff' : 'rgba(255,255,255,0.5)', fontWeight: focused ? '600' : '500' }]}>
         {route.name}
-      </Animated.Text>
+      </Text>
     </TouchableOpacity>
   )
 }
@@ -119,8 +111,8 @@ function TabNavigator({ data, profile, wallpaper, fasting }) {
       </Tab.Screen>
       <Tab.Screen name='Fast'>{() => <ErrorBoundary><FastingScreen fasting={fasting} data={data} wallpaper={wallpaper} /></ErrorBoundary>}</Tab.Screen>
       <Tab.Screen name='Coach'>{() => <ErrorBoundary><CoachScreen data={data} fasting={fasting} wallpaper={wallpaper} /></ErrorBoundary>}</Tab.Screen>
-      <Tab.Screen name='Stats'>{({ navigation }) => <ErrorBoundary><StatsScreen data={data} navigation={navigation} /></ErrorBoundary>}</Tab.Screen>
-      <Tab.Screen name='Premium'>{() => <ErrorBoundary><PremiumScreen /></ErrorBoundary>}</Tab.Screen>
+      <Tab.Screen name='Stats'>{({ navigation }) => <ErrorBoundary><StatsScreen data={data} navigation={navigation} wallpaper={wallpaper} /></ErrorBoundary>}</Tab.Screen>
+      <Tab.Screen name='Premium'>{() => <ErrorBoundary><PremiumScreen wallpaper={wallpaper} /></ErrorBoundary>}</Tab.Screen>
     </Tab.Navigator>
   )
 }
@@ -253,7 +245,7 @@ function App() {
           <Stack.Screen name='AwardsList' options={{ gestureEnabled: true, animation: 'slide_from_right' }}>
             {(props) => <AwardsListScreen {...props} />}
           </Stack.Screen>
-          <Stack.Screen name='Settings' options={{ gestureEnabled: true, animation: 'slide_from_right', contentStyle: { backgroundColor: '#09090b' } }}>
+          <Stack.Screen name='Settings' options={{ gestureEnabled: true, animation: 'slide_from_right', contentStyle: { backgroundColor: '#12121a' } }}>
             {() => <SettingsScreen profile={profile} wallpaper={wallpaper} onLogout={() => setShowLogin(true)} />}
           </Stack.Screen>
           <Stack.Screen name='Fitness' options={{ gestureEnabled: true, animation: 'slide_from_right' }}>
@@ -267,28 +259,26 @@ function App() {
 }
 
 const styles = StyleSheet.create({
-  tabContainer: { position: 'absolute', bottom: 24, left: 16, right: 16, zIndex: 100, elevation: 100 },
-  tabWrap: { width: '100%', borderRadius: 28, overflow: 'hidden' },
+  tabContainer: { position: 'absolute', bottom: 16, left: 16, right: 16, zIndex: 100, elevation: 100 },
+  tabWrap: { width: '100%', borderRadius: 20, overflow: 'hidden' },
   tabWrapSolid: {
-    backgroundColor: 'rgba(18,18,28,0.94)',
+    backgroundColor: 'rgba(18,18,28,0.96)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
-    minHeight: 58,
+    borderColor: 'rgba(255,255,255,0.12)',
+    minHeight: 62,
   },
-  tabInner: { flexDirection: 'row', paddingVertical: 6, paddingHorizontal: 4 },
-  ftab: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 40, gap: 2, position: 'relative' },
+  tabInner: { flexDirection: 'row', paddingVertical: 8, paddingHorizontal: 4 },
+  ftab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 14, gap: 3, position: 'relative', minHeight: 44 },
   activeBlob: {
     position: 'absolute',
-    top: 0,
-    left: 4,
-    right: 4,
-    bottom: 0,
-    borderRadius: 40,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderWidth: 0.5,
-    borderColor: 'rgba(255,255,255,0.45)',
+    top: 2,
+    left: 6,
+    right: 6,
+    bottom: 2,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.1)',
   },
-  ftabLabel: { fontSize: 9, letterSpacing: 0.2, zIndex: 1 },
+  ftabLabel: { fontSize: 10, letterSpacing: 0.2, zIndex: 1 },
 })
 
 registerRootComponent(App)

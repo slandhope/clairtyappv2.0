@@ -4,6 +4,7 @@ import { SolidSurface } from '../components/solidSurface';
 import { useEffect, useState } from 'react';
 import { Dimensions, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import WallpaperScreen from '../components/WallpaperScreen';
 import Svg, { Defs, Path, Stop, LinearGradient as SvgGradient } from 'react-native-svg';
 import { calcScore } from '../constants';
 import { useFitnessData } from '../hooks/useFitnessData';
@@ -44,7 +45,7 @@ const WellnessWave = ({ data, color, height = 120 }) => {
   );
 };
 
-export default function StatsScreen({ data, navigation }) {
+export default function StatsScreen({ data, navigation, wallpaper }) {
   const { todayHabits, streak, history } = data || {}
   const { steps, sleepHours } = useFitnessData(() => {}, todayHabits || [])
   const [completedCount, setCompletedCount] = useState(0)
@@ -130,20 +131,20 @@ export default function StatsScreen({ data, navigation }) {
   ];
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#12121a' }}>
+    <WallpaperScreen wallpaper={wallpaper}>
       <SafeAreaView style={styles.safe} edges={["top"]}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
 
           <View style={styles.header}>
             <Text style={styles.dateText}>{getDate()}</Text>
-            <Text style={styles.pageTitle}>CLARITY STATS</Text>
+            <Text style={styles.pageTitle}>Stats</Text>
           </View>
 
           {/* Trends Card */}
           <TouchableOpacity activeOpacity={0.9} onPress={() => navigation.navigate('AnalyticsDetail')}>
             <SolidSurface style={styles.trendsCard}>
               <View style={styles.cardHeader}>
-                <Text style={styles.cardLabel}>Wellness Trends</Text>
+                <Text style={styles.cardLabel}>Weekly trend</Text>
                 <Feather name="chevron-right" size={18} color="rgba(255,255,255,0.4)" />
               </View>
               <View style={styles.chartArea}>
@@ -210,7 +211,7 @@ export default function StatsScreen({ data, navigation }) {
           <View style={{ height: 120 }} />
         </ScrollView>
       </SafeAreaView>
-    </View>
+    </WallpaperScreen>
   );
 }
 
@@ -218,20 +219,20 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { padding: 20 },
   header: { marginBottom: 25 },
-  dateText: { fontSize: 14, color: 'rgba(255,255,255,0.5)', fontWeight: '600' },
-  pageTitle: { fontSize: 32, fontWeight: '900', color: '#fff', letterSpacing: -0.8 },
-  trendsCard: { padding: 20, borderRadius: 35, marginBottom: 25, overflow: 'hidden', height: 240 },
+  dateText: { fontSize: 13, color: 'rgba(255,255,255,0.55)', fontWeight: '500' },
+  pageTitle: { fontSize: 28, fontWeight: '700', color: '#fff', letterSpacing: -0.4, marginTop: 4 },
+  trendsCard: { padding: 16, borderRadius: 16, marginBottom: 20, overflow: 'hidden', height: 220 },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cardLabel: { color: '#fff', fontSize: 19, fontWeight: '700' },
+  cardLabel: { color: '#fff', fontSize: 16, fontWeight: '600' },
   chartArea: { height: 140, marginTop: 10 },
   daysRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
   dayText: { fontSize: 10, color: 'rgba(255,255,255,0.3)', fontWeight: '700' },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 },
-  sectionTitle: { color: '#fff', fontSize: 22, fontWeight: '700' },
+  sectionTitle: { color: '#fff', fontSize: 18, fontWeight: '600' },
   awardsScroll: { marginBottom: 30, paddingLeft: 10 },
   awardItem: { alignItems: 'center', marginRight: 30, gap: 8 },
   awardLabel: { color: '#fff', fontSize: 12, fontWeight: '600' },
-  statsContainer: { padding: 20, borderRadius: 30, overflow: 'hidden' },
+  statsContainer: { padding: 16, borderRadius: 16, overflow: 'hidden' },
   tableHeader: { flexDirection: 'row', marginBottom: 10, paddingHorizontal: 5 },
   headerText: { color: 'rgba(255,255,255,0.3)', fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
   statRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 18 },

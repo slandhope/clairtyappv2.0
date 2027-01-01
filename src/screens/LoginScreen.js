@@ -152,8 +152,8 @@ export default function LoginScreen({ onLogin }) {
           <View style={styles.logoMark}>
             <Text style={styles.logoIcon}>✦</Text>
           </View>
-          <Text style={styles.appName}>CLARITY</Text>
-          <Text style={styles.tagline}>Your daily mental clarity coach</Text>
+          <Text style={styles.appName}>Clarity</Text>
+          <Text style={styles.tagline}>Daily habits, fasting, and coaching</Text>
         </View>
 
         <View style={styles.buttons}>
@@ -189,7 +189,7 @@ export default function LoginScreen({ onLogin }) {
           </TouchableOpacity>
 
           <Text style={styles.terms}>
-            Guest works offline. Apple and Google still try the server, then continue locally if it is unreachable.
+            Guest mode stays on this device. Apple and Google continue locally if the server is unavailable.
           </Text>
         </View>
       </SafeAreaView>
@@ -202,41 +202,41 @@ const styles = StyleSheet.create({
   safe: { flex: 1, paddingHorizontal: 28, justifyContent: 'space-between' },
   logoSection: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 40 },
   logoMark: {
-    width: 90,
-    height: 90,
-    borderRadius: 22,
+    width: 72,
+    height: 72,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 24,
+    marginBottom: 20,
     backgroundColor: '#7c3aed',
   },
-  logoIcon: { fontSize: 38, color: '#fff' },
+  logoIcon: { fontSize: 28, color: '#fff' },
   appName: {
     fontSize: 32,
     fontWeight: '700',
-    letterSpacing: 8,
+    letterSpacing: 0.4,
     color: '#fff',
-    marginBottom: 10,
+    marginBottom: 8,
   },
-  tagline: { fontSize: 15, color: 'rgba(255,255,255,0.9)', fontWeight: '500' },
+  tagline: { fontSize: 15, color: 'rgba(255,255,255,0.72)', fontWeight: '500' },
   buttons: { paddingBottom: 30 },
   guestBtn: {
-    height: 56,
-    borderRadius: 16,
+    height: 52,
+    borderRadius: 14,
     backgroundColor: '#a78bfa',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
   },
-  guestBtnText: { fontSize: 17, fontWeight: '800', color: '#0a0a12' },
+  guestBtnText: { fontSize: 16, fontWeight: '700', color: '#0a0a12' },
   whitePillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
     backgroundColor: '#fff',
-    borderRadius: 30,
-    height: 56,
+    borderRadius: 14,
+    height: 52,
     marginBottom: 12
   },
   googleIcon: { fontSize: 22, fontWeight: '700', color: '#4285f4' },

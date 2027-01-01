@@ -91,9 +91,9 @@ async function chatWithTimeout(body, ms = COACH_CHAT_TIMEOUT_MS) {
   return { content: [{ text: reply }] }
 }
 
-function GlassBox({ children, style, borderRadius = 20 }) {
+function GlassBox({ children, style, borderRadius = 16 }) {
   return (
-    <View style={[{ borderRadius, overflow: 'hidden', backgroundColor: 'rgba(18,18,28,0.92)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' }, style]}>
+    <View style={[{ borderRadius, overflow: 'hidden', backgroundColor: 'rgba(18,18,28,0.94)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }, style]}>
       {children}
     </View>
   )
@@ -472,20 +472,9 @@ YOUR ROLE:
           <View style={styles.header}>
             <View>
               <Text style={[styles.dateText, { color: accent.primary }]}>{getDate()}</Text>
-              <Text style={styles.greeting}>{getGreeting()}, ✨</Text>
+              <Text style={styles.greeting}>Coach</Text>
             </View>
-            <GlassBox style={styles.profilePill} borderRadius={30}>
-              <View style={styles.profilePillInner}>
-                <View style={styles.avatarCircle}>
-                  <Feather name='user' size={14} color='#fff' />
-                </View>
-                <Text style={styles.profileName}>G'day</Text>
-                <Feather name='edit-2' size={13} color='rgba(255,255,255,0.7)' />
-              </View>
-            </GlassBox>
           </View>
-
-          <View style={styles.divider} />
 
           <ScrollView
             ref={scrollRef}
@@ -494,14 +483,13 @@ YOUR ROLE:
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps='handled'
           >
-            {/* coach identity */}
             <View style={styles.coachRow}>
               <LinearGradient colors={accent.gradient} style={styles.coachAvatar}>
-                <Text style={styles.coachAvatarIcon}>✦</Text>
+                <Feather name='message-circle' size={18} color='#fff' />
               </LinearGradient>
               <View>
                 <Text style={styles.coachName}>Clarity Coach</Text>
-                <Text style={styles.coachSub}>Science-grounded, never preachy</Text>
+                <Text style={styles.coachSub}>Personal guidance for today’s habits, fasting, and goals</Text>
               </View>
             </View>
 
@@ -671,7 +659,7 @@ YOUR ROLE:
             <View style={styles.insightWrap}>
               <GlassBox style={styles.insightCard} borderRadius={16}>
                 <TouchableOpacity onPress={generateInsight} activeOpacity={0.8} style={styles.insightInner} disabled={generatingInsight}>
-                  <Text style={styles.insightLabel}>✦  WEEKLY INSIGHT</Text>
+                  <Text style={styles.insightLabel}>WEEKLY INSIGHT</Text>
                   {generatingInsight
                     ? <ActivityIndicator color='#fff' style={{ marginTop: 4 }} />
                     : <Text style={styles.insightCta}>Generate my insight →</Text>
@@ -681,7 +669,7 @@ YOUR ROLE:
 
               <GlassBox style={[styles.insightCard, { marginTop: 10 }]} borderRadius={16}>
                 <TouchableOpacity onPress={generateDailyGoals} activeOpacity={0.8} style={styles.insightInner} disabled={generatingGoals}>
-                  <Text style={styles.insightLabel}>🎯  DAILY AI GOALS</Text>
+                  <Text style={styles.insightLabel}>TODAY’S GOALS</Text>
                   {generatingGoals
                     ? <ActivityIndicator color='#fff' style={{ marginTop: 4 }} />
                     : <Text style={styles.insightCta}>Generate my goals for today →</Text>

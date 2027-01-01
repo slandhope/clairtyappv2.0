@@ -1,9 +1,10 @@
 import { View } from 'react-native'
+import { UI } from '../constants/ui'
 
 const BASE = {
-  backgroundColor: 'rgba(18,18,28,0.92)',
+  backgroundColor: UI.card,
   borderWidth: 1,
-  borderColor: 'rgba(255,255,255,0.16)',
+  borderColor: UI.cardBorder,
   overflow: 'hidden',
 }
 

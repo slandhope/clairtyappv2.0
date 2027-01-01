@@ -157,8 +157,8 @@ export default function FastingScreen({ fasting, data, wallpaper }) {
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.header}>
             <View>
-              <Text style={styles.kicker}>CLARITY FAST</Text>
-              <Text style={styles.title}>{active ? 'Fast in progress' : 'Ready when you are'}</Text>
+              <Text style={styles.kicker}>FASTING</Text>
+              <Text style={styles.title}>{active ? 'Fast in progress' : 'Ready to start'}</Text>
             </View>
             <TouchableOpacity onPress={() => navigation.navigate('FastingHistory')} style={styles.iconBtn}>
               <Feather name='clock' size={18} color='#fff' />
@@ -541,7 +541,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingBottom: 160 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, marginTop: 8 },
   kicker: { color: 'rgba(255,255,255,0.5)', letterSpacing: 2, fontSize: 11, fontWeight: '700' },
-  title: { color: '#fff', fontSize: 26, fontWeight: '800', letterSpacing: -0.4, marginTop: 2 },
+  title: { color: '#fff', fontSize: 28, fontWeight: '700', letterSpacing: -0.4, marginTop: 2 },
   iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   disclaimer: { color: 'rgba(255,255,255,0.8)', fontSize: 13, lineHeight: 19 },
   link: { marginTop: 8, fontWeight: '700', fontSize: 13 },

@@ -287,31 +287,29 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
               <Text style={[styles.dateText, { color: accent.primary }]}>{getDate()}</Text>
             </View>
           </View>
-          <ProfileAvatar profile={profile} size={75} onPress={onSettingsPress} />
+          <ProfileAvatar profile={profile} size={40} onPress={onSettingsPress} />
         </View>
 
         <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
 
           <View style={styles.greetingRow}>
-            <Text style={styles.greeting}>{getGreeting()},</Text>
-            <Feather name='star' size={20} color={accent.primary} style={{ marginTop: 4 }} />
+            <Text style={styles.greeting}>{getGreeting()}</Text>
           </View>
 
-          {/* STREAK + FREEZE BADGES */}
           <View style={styles.streakRow}>
             <View style={styles.streakBadge}>
-              <Text style={styles.streakEmoji}>🔥</Text>
+              <Feather name='activity' size={14} color='#fff' />
               <Text style={styles.streakText}>{streak} day streak</Text>
             </View>
             <TouchableOpacity onPress={handleFreezeInfo} style={styles.freezeBadge} activeOpacity={0.7}>
-              <Text style={styles.streakEmoji}>❄️</Text>
+              <Feather name='shield' size={14} color='#fff' />
               <Text style={styles.streakText}>{freezes} freeze{freezes !== 1 ? 's' : ''}</Text>
             </TouchableOpacity>
           </View>
 
           {celebrating && (
             <LinearGradient colors={accent.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.celebrationBanner}>
-              <Text style={styles.celebrationText}>Perfect day! All habits done!</Text>
+              <Text style={styles.celebrationText}>All habits complete for today</Text>
             </LinearGradient>
           )}
 
@@ -348,12 +346,10 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
             <StatCard>
               <Text style={styles.statLabel}>Step Count</Text>
               <Text style={styles.statValue}>{steps.toLocaleString()}</Text>
-              <SparkLine data={[200, 400, 350, 600, 450, 700, steps]} color='#ff3b57' width={120} height={40} />
             </StatCard>
             <StatCard>
               <Text style={styles.statLabel}>Step Distance</Text>
-              <Text style={[styles.statValueGold, { color: accent.primary }]}>{realDistance.toFixed(2)} KM</Text>
-              <SparkLine data={[0.1, 0.3, 0.25, 0.5, 0.4, 0.6, realDistance]} color={accent.primary} width={120} height={40} />
+              <Text style={[styles.statValueGold, { color: accent.primary }]}>{realDistance.toFixed(2)} km</Text>
             </StatCard>
           </View>
 
@@ -418,7 +414,7 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
 
           <GlassCard>
             <View style={styles.cardHeader}>
-              <Text style={styles.cardTitle}>✦ TODAYS HABITS</Text>
+              <Text style={styles.cardTitle}>TODAY’S HABITS</Text>
               <Text style={[styles.cardPct, { color: accent.primary }]}>{completedHabits.length}/{totalHabits || 0}</Text>
             </View>
             {dailyPlan?.source === 'fallback' && dailyPlan?.note ? (
@@ -503,7 +499,7 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
           </TouchableOpacity>
 
           <GlassCard>
-            <Text style={[styles.quoteLabel, { color: accent.primary }]}>TODAYS CLARITY QUOTE</Text>
+            <Text style={[styles.quoteLabel, { color: accent.primary }]}>TODAY’S QUOTE</Text>
             <Text style={styles.quoteText}>"{quote.quote}"</Text>
             <Text style={styles.quoteAuthor}>— {quote.author}</Text>
           </GlassCard>
@@ -596,13 +592,13 @@ export default function HomeScreen({ data, profile, onSettingsPress, wallpaper, 
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 20 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 8, height: 85 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 },
   logoRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   logoMark: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  appName: { fontSize: 16, fontWeight: '800', letterSpacing: 2.5, color: '#fff' },
-  dateText: { fontSize: 11, marginTop: -2, fontWeight: '500' },
-  greetingRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 12 },
-  greeting: { fontSize: 28, fontWeight: '700', color: '#fff', letterSpacing: -0.5 },
+  appName: { fontSize: 15, fontWeight: '700', letterSpacing: 1.6, color: '#fff' },
+  dateText: { fontSize: 12, marginTop: 2, fontWeight: '500' },
+  greetingRow: { marginBottom: 12 },
+  greeting: { fontSize: 28, fontWeight: '700', color: '#fff', letterSpacing: -0.4 },
   streakRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
   streakBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,107,53,0.15)', borderWidth: 1, borderColor: 'rgba(255,107,53,0.3)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
   freezeBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,212,255,0.15)', borderWidth: 1, borderColor: 'rgba(0,212,255,0.3)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
@@ -619,14 +615,14 @@ const styles = StyleSheet.create({
   legendNum: { fontSize: 22, fontWeight: '200' },
   legendUnit: { fontSize: 10, color: 'rgba(255,255,255,0.4)' },
   statRow: { flexDirection: 'row', gap: 10, marginBottom: 16, alignItems: 'center' },
-  statCard: { flex: 1, borderRadius: 16, padding: 12, backgroundColor: 'rgba(0,0,0,0.3)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', overflow: 'hidden' },
+  statCard: { flex: 1, borderRadius: 16, padding: 14, backgroundColor: 'rgba(18,18,28,0.94)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' },
   statLabel: { fontSize: 10, letterSpacing: 0.5, marginBottom: 4, color: 'rgba(255,255,255,0.5)' },
   statValue: { fontSize: 28, fontWeight: '200', letterSpacing: -1, color: '#fff' },
   statValueGold: { fontSize: 28, fontWeight: '200', letterSpacing: -1, color: '#fff' },
   pulseHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
   dualChart: { position: 'relative', height: 60 },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  cardTitle: { fontSize: 10, letterSpacing: 2, color: 'rgba(255,255,255,0.6)' },
+  cardTitle: { fontSize: 11, letterSpacing: 1.2, color: 'rgba(255,255,255,0.58)', fontWeight: '700' },
   cardPct: { fontSize: 13, fontWeight: '600' },
   progressTrack: { height: 3, borderRadius: 2, overflow: 'hidden', marginBottom: 4 },
   progressFill: { height: '100%', borderRadius: 2 },
@@ -634,12 +630,12 @@ const styles = StyleSheet.create({
   habitCheck: { width: 24, height: 24, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   habitCheckGrad: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   habitEmoji: { fontSize: 18 },
-  habitName: { fontSize: 13 },
+  habitName: { fontSize: 15, lineHeight: 20 },
   habitPts: { fontSize: 12, fontWeight: '500' },
   moodStrip: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 },
   moodText: { flex: 1, fontSize: 14, fontWeight: '500', color: '#fff' },
-  quoteLabel: { fontSize: 9, letterSpacing: 2, marginBottom: 10 },
-  quoteText: { fontSize: 14, fontStyle: 'italic', lineHeight: 22, marginBottom: 8, color: '#fff' },
+  quoteLabel: { fontSize: 11, letterSpacing: 1.2, marginBottom: 10, fontWeight: '700' },
+  quoteText: { fontSize: 15, lineHeight: 22, marginBottom: 8, color: '#fff' },
   quoteAuthor: { fontSize: 12, color: 'rgba(255,255,255,0.5)' },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: '#fff' },
@@ -664,5 +660,5 @@ const styles = StyleSheet.create({
   moodBtns: { flexDirection: 'row', gap: 8 },
   moodBtn: { flex: 1, borderRadius: 12, padding: 12, alignItems: 'center', borderWidth: 1, borderColor: '#27272a', backgroundColor: '#27272a' },
   moodBtnNum: { fontSize: 20, fontWeight: '200' },
-  moodBtnLabel: { fontSize: 9, marginTop: 4 },
+  moodBtnLabel: { fontSize: 11, marginTop: 4 },
 })

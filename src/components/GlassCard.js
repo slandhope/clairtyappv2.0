@@ -1,18 +1,19 @@
 import { View } from 'react-native'
+import { UI } from '../constants/ui'
 
 // Expo Go on iOS 26 can report GlassView as available while children paint empty,
 // which looks like a blank wallpaper screen. Always use a solid card here.
-export default function GlassCard({ children, style, padding = 16, borderRadius = 20 }) {
+export default function GlassCard({ children, style, padding = UI.pad, borderRadius = UI.radius }) {
   return (
     <View
       style={[
         {
           borderRadius,
           padding,
-          marginBottom: 16,
-          backgroundColor: 'rgba(18,18,28,0.92)',
+          marginBottom: UI.gap,
+          backgroundColor: UI.card,
           borderWidth: 1,
-          borderColor: 'rgba(255,255,255,0.16)',
+          borderColor: UI.cardBorder,
           overflow: 'hidden',
         },
         style,
